@@ -3,6 +3,8 @@
 	import { Calendar, Check, Copy, MailCheck, Upload } from '@lucide/svelte';
 	import { OTHER_PREFIX } from '$lib/signupForm';
 	import Venue from '$lib/components/Venue.svelte';
+	import LinkedText from '$lib/components/LinkedText.svelte';
+	import KakaoInvite from '$lib/components/KakaoInvite.svelte';
 	import { formatDate, formatTime } from '$lib/format';
 
 	let { data, form } = $props();
@@ -285,7 +287,7 @@
 									(optional)</span
 								>{/if}
 						</h2>
-						{#if q.help}<p class="-mt-2 text-sm text-ink/60">{q.help}</p>{/if}
+						{#if q.help}<p class="-mt-2 text-sm text-ink/60"><LinkedText text={q.help} /></p>{/if}
 						{#if q.kind === 'text'}
 							<input
 								class="field"
@@ -353,7 +355,7 @@
 				{#each data.form.confirmations as c (c.id)}
 					<div class="flex flex-col gap-2 card p-5">
 						<h2 class="text-lg font-semibold">{c.title}</h2>
-						{#if c.help}<p class="-mt-1 text-sm text-ink/60">{c.help}</p>{/if}
+						{#if c.help}<p class="-mt-1 text-sm text-ink/60"><LinkedText text={c.help} /></p>{/if}
 						<label class="flex cursor-pointer items-center gap-3 text-sm font-medium">
 							<input
 								type="checkbox"
@@ -515,6 +517,10 @@
 					>
 				{/if}
 			</div>
+			{#if signup.emailConfirmed}
+				<!-- Also on the waitlist, and while the payment screenshot waits for the admin. -->
+				<KakaoInvite />
+			{/if}
 			<div class="flex flex-wrap gap-x-4 gap-y-2 text-sm text-ink/65">
 				{#if data.steps.includes('about')}<a class="underline" href="?step=about"
 						>Change my answers</a

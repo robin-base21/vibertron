@@ -4,6 +4,7 @@
 	import Venue from '$lib/components/Venue.svelte';
 	import ShowcaseCard from '$lib/components/ShowcaseCard.svelte';
 	import TeamDot from '$lib/components/TeamDot.svelte';
+	import LinkedText from '$lib/components/LinkedText.svelte';
 	import { formatDate, formatTime, paragraphs } from '$lib/format';
 
 	let { data } = $props();
@@ -37,7 +38,7 @@
 			</span>
 		{/if}
 		<h1 class="text-4xl leading-tight font-semibold tracking-tight sm:text-6xl">{event.name}</h1>
-		{#if event.tagline}<p class="max-w-2xl text-lg font-medium">{event.tagline}</p>{/if}
+		{#if event.tagline}<p class="max-w-2xl text-lg font-medium"><LinkedText text={event.tagline} /></p>{/if}
 		<div class="flex flex-wrap gap-2">
 			<span
 				class="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-3 py-1 text-sm"
@@ -52,6 +53,16 @@
 						? ` – ${formatTime(event.endsAt)}`
 						: ''}
 				</span>
+			{/if}
+			{#if results && !results.ranking.length}
+				<!-- No ranking card below, so the headcount goes here. -->
+				{#if results.event.participantCount}
+					<span
+						class="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-3 py-1 text-sm"
+					>
+						<Users size={14} />{results.event.participantCount} builders
+					</span>
+				{/if}
 			{/if}
 			{#if event.venue}
 				<Venue
@@ -71,8 +82,8 @@
 	</div>
 </section>
 
-{#if results}
-	<!-- Results -->
+{#if results?.ranking.length}
+	<!-- Results (events run without a pitch vote have only the showcase below) -->
 	<section class="shell grid items-start gap-8 pt-8 sm:pt-12 lg:grid-cols-[1.2fr_1fr]">
 		<div class="flex flex-col gap-4 card p-7">
 			<span class="sticker self-start">Winner</span>
@@ -89,11 +100,15 @@
 						<TeamDot color={t.color} striped={t.striped} />
 						{t.codename ?? t.name}{p ? ` · by ${p.author}` : ''}
 					</p>
+				{:else if p}
+					<p class="font-medium">by {p.author}</p>
 				{/if}
 			{/if}
 			<div class="mt-2 flex flex-wrap gap-2">
-				<span class="pill">{results.event.participantCount} builders</span>
-				<span class="pill">{results.event.teamCount} teams</span>
+				{#if results.event.participantCount}<span class="pill"
+						>{results.event.participantCount} builders</span
+					>{/if}
+				{#if results.event.teamCount}<span class="pill">{results.event.teamCount} teams</span>{/if}
 				<span class="pill">{results.ranking.length} pitches</span>
 			</div>
 		</div>
@@ -145,7 +160,7 @@
 			/>
 		{/if}
 		{#each paragraphs(event.description) as p, i (i)}
-			<p>{p}</p>
+			<p><LinkedText text={p} /></p>
 		{:else}
 			{#if !results}<p>Details coming soon.</p>{/if}
 		{/each}

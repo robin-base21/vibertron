@@ -1,9 +1,13 @@
 import { formatDate, formatTime, paragraphs } from '$lib/format';
+import { linkLovableHtml } from '$lib/lovable';
 import { refundDeadline } from '$lib/refund';
 import type { EventRow } from './events';
 
 // Plain, table-based HTML that survives mail clients (inline styles, no SVG, no web fonts), plus a
 // text version of every mail. Brand: black on white, one orange accent.
+// Light only: the head asks clients not to darken it (Apple Mail, Outlook follow that), and for those
+// that recolour anyway (Gmail's apps), nothing depends on black-on-white staying that way: the button
+// is orange with a black border and label, the logo has its own white background.
 
 const BRAND = '#ff4929';
 const INK = '#121212';
@@ -34,7 +38,7 @@ function layout(origin: string, heading: string, blocks: Block[], footer: string
 	const body = blocks
 		.map((b) => {
 			if (b.p)
-				return `<p style="margin:0 0 16px;font-size:16px;line-height:1.5;color:${INK}">${esc(b.p)}</p>`;
+				return `<p style="margin:0 0 16px;font-size:16px;line-height:1.5;color:${INK}">${linkLovableHtml(esc(b.p), `color:${INK}`)}</p>`;
 			if (b.details)
 				return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;width:100%;border:2px solid ${INK};border-radius:12px">${b.details
 					.map(
@@ -43,17 +47,18 @@ function layout(origin: string, heading: string, blocks: Block[], footer: string
 					)
 					.join('')}</table>`;
 			if (b.button)
-				return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 24px"><tr><td style="background:${INK};border-radius:999px"><a href="${esc(b.button.href)}" style="display:inline-block;padding:14px 26px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none">${esc(b.button.label)}</a></td></tr></table>`;
+				return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 24px"><tr><td bgcolor="${BRAND}" style="background:${BRAND};border:2px solid ${INK};border-radius:999px"><a href="${esc(b.button.href)}" style="display:inline-block;padding:13px 26px;font-size:16px;font-weight:700;color:${INK};text-decoration:none">${esc(b.button.label)}</a></td></tr></table>`;
 			if (b.small)
 				return `<p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#666">${esc(b.small)}</p>`;
 			return '';
 		})
 		.join('');
-	return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"></head>
-<body style="margin:0;padding:0;background:#f4f1ea;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+	return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only">
+<style>:root{color-scheme:light only;supported-color-schemes:light only}</style></head>
+<body bgcolor="#f4f1ea" style="margin:0;padding:0;background:#f4f1ea;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ea"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:2px solid ${INK};border-radius:20px">
-<tr><td style="padding:24px 28px 8px"><a href="${esc(origin)}"><img src="${esc(origin)}/brand/ourbusan-vibe-wordmark-email.png" width="160" height="44" alt="OurBusan.vibe" style="display:block;border:0"></a></td></tr>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:560px;background:#ffffff;border:2px solid ${INK};border-radius:20px">
+<tr><td style="padding:24px 28px 8px"><a href="${esc(origin)}"><img src="${esc(origin)}/brand/ourbusan-vibe-wordmark-email.png?v=2" width="160" height="44" alt="OurBusan.vibe" style="display:block;border:0;background:#ffffff"></a></td></tr>
 <tr><td style="padding:12px 28px 0"><div style="height:6px;width:56px;background:${BRAND};border-radius:3px"></div></td></tr>
 <tr><td style="padding:16px 28px 12px"><h1 style="margin:0 0 18px;font-size:26px;line-height:1.2;color:${INK}">${esc(heading)}</h1>${body}</td></tr>
 </table>

@@ -32,6 +32,8 @@
 		"@lucide/svelte": "^1.16.0",
 		"common": "workspace:*",
 		"drizzle-orm": "^0.45.4",
+		"qr": "^0.7.2",
+		"sharp": "^0.35.5",
 		"zod": "^4.6.7"
 	}
 }

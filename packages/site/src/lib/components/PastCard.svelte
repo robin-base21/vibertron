@@ -33,16 +33,18 @@
 							? ` · ${winner.project.author}`
 							: ''}
 					</span>
+				{:else if winner.project}
+					<span class="block text-sm text-ink/70">{winner.project.author}</span>
 				{/if}
 			</span>
 		</p>
-	{:else}
+	{:else if !stats}
 		<p class="text-sm text-ink/60">Results coming soon.</p>
 	{/if}
 	{#if stats}
 		<div class="mt-auto flex flex-wrap gap-2 pt-1">
-			<span class="pill">{stats.participants} builders</span>
-			<span class="pill">{stats.teams} teams</span>
+			{#if stats.participants}<span class="pill">{stats.participants} builders</span>{/if}
+			{#if stats.teams}<span class="pill">{stats.teams} teams</span>{/if}
 			{#if stats.projects}<span class="pill">{stats.projects} projects shown</span>{/if}
 		</div>
 	{/if}

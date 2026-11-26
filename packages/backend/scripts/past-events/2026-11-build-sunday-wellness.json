@@ -1,0 +1,45 @@
+{
+	"id": "chat-2026-11-22-build-sunday-wellness",
+	"slug": "busan-build-sunday-vibe-coding-buildathon-november",
+	"name": "Busan Build Sunday: Vibe Coding Buildathon (November)",
+	"startedAt": "2026-11-22T14:00:00+09:00",
+	"endedAt": "2026-11-22T17:00:00+09:00",
+	"participantCount": 20,
+	"projects": [
+		{
+			"id": "trail-and-stamp",
+			"name": "Trail & Stamp",
+			"tagline": "Explore Busan one trail at a time: pick a walk or hike, earn passport stamps and climb badges.",
+			"author": "Natalie",
+			"link": "https://busan-trail-stamp-passport.lovable.app/"
+		},
+		{
+			"id": "haven-korea",
+			"name": "Haven Korea",
+			"tagline": "Vetted nannies, pet sitters, cleaners, caretakers, counselors and interpreters for expats in Korea.",
+			"author": "oliamoliakorea",
+			"link": "https://havenkorea.lovable.app/"
+		},
+		{
+			"id": "senior-carebridge",
+			"name": "Senior CareBridge",
+			"tagline": "Matches families with certified caregivers for their parents, with a daily report at 6 PM.",
+			"author": "Haari Lee",
+			"link": "https://seniorcarewhile.lovable.app/"
+		},
+		{
+			"id": "busanplate",
+			"name": "BusanPlate",
+			"tagline": "Personalized meal plans from neighborhood ingredients, for health needs, traditions and tastes.",
+			"author": "Edgar",
+			"link": "https://busanplate.lovable.app/"
+		},
+		{
+			"id": "night-shore",
+			"name": "Night Shore",
+			"tagline": "Write what's weighing on you into moonlit sand and let the night tide wash it away.",
+			"author": "Chris",
+			"link": "https://moonlit-release-shore.lovable.app/"
+		}
+	]
+}

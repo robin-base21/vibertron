@@ -14,7 +14,7 @@ export const load: PageServerLoad = ({ params, cookies, url }) => {
 		event,
 		spotsLeft: spotsLeft(event),
 		flyer: event.flyerId
-			? { src: `/flyers/${event.flyerId}`, abs: `${url.origin}/flyers/${event.flyerId}` }
+			? { src: `/flyers/${event.flyerId}`, abs: `${url.origin}/flyers/${event.flyerId}.jpg` }
 			: null,
 		results,
 		projects: showcaseItems([{ event, results }]),

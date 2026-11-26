@@ -1,0 +1,31 @@
+{
+	"id": "chat-2026-06-06-buildathon-1",
+	"slug": "lovable-vibe-coding-workshop",
+	"name": "Lovable Vibe Coding Workshop",
+	"startedAt": "2026-06-06T14:00:00+09:00",
+	"endedAt": "2026-06-06T17:00:00+09:00",
+	"participantCount": 20,
+	"projects": [
+		{
+			"id": "busan-or-bust",
+			"name": "Busan or Bust",
+			"tagline": "Friends decide where to go in Busan tonight by swiping. No signup, just a code.",
+			"author": "Dmitry",
+			"link": "https://busan-or-bust.lovable.app/"
+		},
+		{
+			"id": "ferry-companion-pro",
+			"name": "Smart Ferry Companion",
+			"tagline": "Passenger, operator and research views for an autonomous urban ferry, with transparent human–AI teaming.",
+			"author": "Serliana",
+			"link": "https://ferry-companion-pro.lovable.app/"
+		},
+		{
+			"id": "been-in-busan",
+			"name": "Been in Busan",
+			"tagline": "Check off Busan's 16 districts and 8 landmarks, or let AI plan a trip with food, transport and accessibility notes.",
+			"author": "Getachew",
+			"link": "https://busan-blue-tales.lovable.app/"
+		}
+	]
+}

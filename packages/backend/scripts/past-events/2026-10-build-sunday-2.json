@@ -1,0 +1,73 @@
+{
+	"id": "chat-2026-10-25-build-sunday-2",
+	"slug": "busan-build-sunday-vibe-coding-buildathon",
+	"name": "Busan Build Sunday: Vibe Coding Buildathon",
+	"startedAt": "2026-10-25T14:00:00+09:00",
+	"endedAt": "2026-10-25T17:00:00+09:00",
+	"participantCount": 20,
+	"projects": [
+		{
+			"id": "campusconnect-korea",
+			"name": "CampusConnect Korea",
+			"tagline": "Discover university events across Korea and meet new friends. Filter by city, university, price and who can attend.",
+			"author": "Natalie",
+			"link": "https://screenshot-to-soul-403.lovable.app/"
+		},
+		{
+			"id": "busan-vibes-me",
+			"name": "Busan Vibes Me",
+			"tagline": "A map of universities and events for international students in Busan.",
+			"author": "Julia",
+			"link": "https://campus-compass-russia.lovable.app/"
+		},
+		{
+			"id": "hagwon-hunter",
+			"name": "Hagwon Hunter",
+			"tagline": "Find and compare hagwons across South Korea: programs, schedules, tuition and family resources.",
+			"author": "Tarken",
+			"link": "https://hagwonhunter.lovable.app/"
+		},
+		{
+			"id": "classlens",
+			"name": "ClassLens",
+			"tagline": "Snap a Korean slide or whiteboard and get a translation, explanation and key terms in English, Kazakh or Russian.",
+			"author": "Damir",
+			"link": "https://classlens.lovable.app/"
+		},
+		{
+			"id": "whats-next",
+			"name": "What's Next?",
+			"tagline": "A career universe for international IT and engineering students: mentorship, internships, graduate roles and upskilling.",
+			"author": "Steven",
+			"link": "https://pixel-perfect-scene-maker-77.lovable.app/"
+		},
+		{
+			"id": "lunara",
+			"name": "Lunara",
+			"tagline": "Tarot, Saju and Aria the Moon Goddess. A celestial home for daily ritual and reflection.",
+			"author": "Nicole",
+			"link": "https://aria-moon-oracle-journal.lovable.app/"
+		},
+		{
+			"id": "tide",
+			"name": "Tide",
+			"tagline": "Affordable support, calm and journaling for international students in Busan.",
+			"author": "Nicole",
+			"link": "https://tidementalhealth.lovable.app/"
+		},
+		{
+			"id": "parity",
+			"name": "Parity",
+			"tagline": "Peer-to-peer currency swaps at mid-market rates.",
+			"author": "Chris",
+			"link": "https://truerate-currency-matchboard.lovable.app/"
+		},
+		{
+			"id": "old-republic-survivors",
+			"name": "Old Republic Survivors",
+			"tagline": "A top-down roguelite survival fan game. Plays in the browser, no download.",
+			"author": "Evo",
+			"link": "https://republic-starfall-survivors.lovable.app/"
+		}
+	]
+}

@@ -1,6 +1,7 @@
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, rename, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { and, desc, eq } from 'drizzle-orm';
+import sharp from 'sharp';
 import { formatDate, formatTime } from '$lib/format';
 import { aiImage } from './ai';
 import { db } from './db';
@@ -21,6 +22,49 @@ export type FlyerRow = typeof flyers.$inferSelect;
 
 export const flyerDir = (eventId: string) => resolve(siteEnv.dataDir, 'flyers', eventId);
 export const flyerFile = (eventId: string, ref: string) => join(flyerDir(eventId), ref);
+
+/**
+ * Generated flyers are ~4 MB PNGs. Pages and link previews get a copy 1200 px wide (WebP for the
+ * page, JPEG for og:image, which every chat app reads); the original stays for download and print.
+ * Copies are made on first request and kept next to the original.
+ */
+export const FLYER_WEB_WIDTH = 1200;
+export type FlyerFormat = 'webp' | 'jpeg';
+const variantFile = (eventId: string, ref: string, format: FlyerFormat) =>
+	join(flyerDir(eventId), 'web', `${ref}.${FLYER_WEB_WIDTH}.${format === 'jpeg' ? 'jpg' : 'webp'}`);
+
+/** Path of the web copy, made if missing; null when the image can't be converted (serve the original). */
+export async function flyerVariant(
+	eventId: string,
+	ref: string,
+	format: FlyerFormat
+): Promise<string | null> {
+	const out = variantFile(eventId, ref, format);
+	if (await Bun.file(out).exists()) return out;
+	try {
+		const img = sharp(flyerFile(eventId, ref), { limitInputPixels: 50_000_000 })
+			.rotate()
+			.resize({ width: FLYER_WEB_WIDTH, withoutEnlargement: true });
+		const bytes = await (format === 'jpeg'
+			? img.flatten({ background: '#ffffff' }).jpeg({ quality: 82, mozjpeg: true })
+			: img.webp({ quality: 80 })
+		).toBuffer();
+		await mkdir(join(flyerDir(eventId), 'web'), { recursive: true });
+		// Write then rename, so a request racing this one never reads half a file.
+		const tmp = `${out}.${crypto.randomUUID()}.tmp`;
+		await Bun.write(tmp, bytes);
+		await rename(tmp, out);
+		return out;
+	} catch (err) {
+		console.error(`flyer ${ref}: no web copy`, err);
+		return null;
+	}
+}
+
+async function removeVariants(eventId: string, ref: string) {
+	for (const format of ['webp', 'jpeg'] as const)
+		await rm(variantFile(eventId, ref, format), { force: true });
+}
 
 export const flyersOf = (eventId: string): FlyerRow[] =>
 	db()
@@ -194,6 +238,7 @@ export async function deleteFlyer(event: EventRow, flyerId: string) {
 	if (event.flyerId === row.id)
 		db().update(events).set({ flyerId: null }).where(eq(events.id, event.id)).run();
 	await rm(flyerFile(event.id, row.imageRef), { force: true });
+	await removeVariants(event.id, row.imageRef);
 	// The reference file may be shared with later flyers; remove it once none uses it.
 	if (row.referenceRef && !flyersOf(event.id).some((f) => f.referenceRef === row.referenceRef))
 		await rm(flyerFile(event.id, row.referenceRef), { force: true });
