@@ -22,8 +22,14 @@
 	<title>{event.name} · OurBusan.vibe</title>
 	{#if event.tagline}<meta name="description" content={event.tagline} />{/if}
 	<meta property="og:title" content={event.name} />
-	{#if event.tagline}<meta property="og:description" content={event.tagline} />{/if}
-	{#if data.flyer}<meta property="og:image" content={data.flyer.abs} />
+	{#if data.review?.excerpt || event.tagline}<meta
+			property="og:description"
+			content={data.review?.excerpt || event.tagline}
+		/>{/if}
+	{#if data.review?.image || data.flyer}<meta
+			property="og:image"
+			content={data.review?.image ?? data.flyer?.abs}
+		/>
 		<meta name="twitter:card" content="summary_large_image" />{/if}
 </svelte:head>
 
@@ -38,7 +44,9 @@
 			</span>
 		{/if}
 		<h1 class="text-4xl leading-tight font-semibold tracking-tight sm:text-6xl">{event.name}</h1>
-		{#if event.tagline}<p class="max-w-2xl text-lg font-medium"><LinkedText text={event.tagline} /></p>{/if}
+		{#if event.tagline}<p class="max-w-2xl text-lg font-medium">
+				<LinkedText text={event.tagline} />
+			</p>{/if}
 		<div class="flex flex-wrap gap-2">
 			<span
 				class="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-3 py-1 text-sm"
@@ -135,6 +143,17 @@
 				{/each}
 			</ol>
 		</div>
+	</section>
+{/if}
+{#if data.review}
+	<section id="review" class="shell scroll-mt-24 pt-12 sm:pt-16">
+		<article class="mx-auto flex max-w-2xl flex-col gap-4">
+			<span class="sticker self-start">Review</span>
+			<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">How it went</h2>
+			<!-- Rendered by renderReview: raw HTML escaped, links and images restricted. -->
+			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+			<div class="review text-lg">{@html data.review.html}</div>
+		</article>
 	</section>
 {/if}
 {#if data.projects.length}

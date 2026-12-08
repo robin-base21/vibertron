@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Calendar, Users } from '@lucide/svelte';
+	import CardCover from './CardCover.svelte';
 	import Venue from './Venue.svelte';
 	import { formatDate, formatDay, formatTime } from '$lib/format';
 
@@ -15,14 +16,17 @@
 			signupOpen: boolean;
 		};
 		spotsLeft: number | null;
+		/** The poster, if there is one. */
+		cover?: { src: string; poster: boolean } | null;
 	}
 
-	let { event, spotsLeft }: Props = $props();
+	let { event, spotsLeft, cover = null }: Props = $props();
 	const day = $derived(formatDay(event.startsAt));
 </script>
 
 <!-- The title link stretches over the whole card; the location link sits above it (no nested links). -->
 <article class="relative flex card-hover flex-col overflow-hidden card">
+	{#if cover}<CardCover {cover} />{/if}
 	<div class="flex items-center gap-4 border-b-2 border-ink bg-brand px-5 py-4">
 		{#if day}
 			<span

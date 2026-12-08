@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { Check, Copy, Download, Image, Send, Sparkles, Trash2, Upload } from '@lucide/svelte';
 	import EventForm from '$lib/components/EventForm.svelte';
+	import ReviewEditor from '$lib/components/ReviewEditor.svelte';
 	import { formatDate, formatTime } from '$lib/format';
 	import { STATE_LABEL, type SignupState } from '$lib/seats';
 	import { answerText } from '$lib/signupForm';
@@ -69,8 +70,15 @@
 	}
 
 	// ----- tabs, with what's left to do in each -----
-	type Tab = 'signups' | 'details' | 'flyer' | 'email';
-	const TABS: Tab[] = ['signups', 'details', 'flyer', 'email'];
+	type Tab = 'signups' | 'details' | 'flyer' | 'email' | 'review';
+	/** The review tab appears once the event has started. */
+	const TABS: Tab[] = $derived([
+		'signups',
+		'details',
+		'flyer',
+		'email',
+		...(data.past ? (['review'] as const) : [])
+	]);
 	const tab = $derived.by((): Tab => {
 		const t = page.url.searchParams.get('tab');
 		if (t && (TABS as string[]).includes(t)) return t as Tab;
@@ -120,7 +128,8 @@
 		signups: 'Signups',
 		details: 'Details',
 		flyer: 'Flyer',
-		email: 'Email'
+		email: 'Email',
+		review: 'Review'
 	};
 	const tabHint = $derived<Record<Tab, string | null>>({
 		signups: signupTodoCount ? `${signupTodoCount} to handle` : null,
@@ -130,7 +139,8 @@
 				? `Missing ${detailsMissing.join(', ')}`
 				: null,
 		flyer: flyerTodo ? 'No flyer on the event page yet' : null,
-		email: emailTodo ? 'Subscribers haven’t been told yet' : null
+		email: emailTodo ? 'Subscribers haven’t been told yet' : null,
+		review: data.review.publishedAt ? null : 'No review on the event page yet'
 	});
 
 	let copiedId = $state<string | null>(null);
@@ -422,6 +432,20 @@
 					: ''}.
 			</p>{/if}
 	</div>
+
+	<!-- Review (past events) -->
+	{#if data.past}
+		<div class={[tab !== 'review' && 'hidden']}>
+			<ReviewEditor
+				event={data.event}
+				review={data.review}
+				images={data.reviewImages}
+				ai={data.ai}
+				saved={form?.reviewSaved ?? null}
+				serverError={form?.reviewError ?? null}
+			/>
+		</div>
+	{/if}
 
 	<!-- Flyer -->
 	<div class={['flex flex-col gap-3', tab !== 'flyer' && 'hidden']}>

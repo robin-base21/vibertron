@@ -13,7 +13,7 @@
 	{#if data.upcoming.length}
 		<div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
 			{#each data.upcoming as u (u.event.id)}
-				<UpcomingCard event={u.event} spotsLeft={u.spotsLeft} />
+				<UpcomingCard event={u.event} spotsLeft={u.spotsLeft} cover={u.cover} />
 			{/each}
 		</div>
 	{:else}
@@ -30,7 +30,13 @@
 		<SectionHead id="past" label="Results" title="Past events" />
 		<div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
 			{#each data.past as p (p.event.id)}
-				<PastCard event={p.event} winner={p.winner} stats={p.stats} />
+				<PastCard
+					event={p.event}
+					winner={p.winner}
+					stats={p.stats}
+					recap={p.recap}
+					cover={p.cover}
+				/>
 			{/each}
 		</div>
 	</section>

@@ -264,6 +264,15 @@ export function showcaseItems(past: PastEvent[] = pastEvents()): ShowcaseItem[] 
 /** Team dot colour for manually added projects (no team colour from the event app). */
 const MANUAL_TEAM_COLOR = '#121212';
 
+/** Picture on an event card: the review's first photo, else the poster. */
+export function coverOf(
+	event: Pick<EventRow, 'flyerId'>,
+	reviewImage: string | null = null
+): { src: string; poster: boolean } | null {
+	if (reviewImage) return { src: reviewImage, poster: false };
+	return event.flyerId ? { src: `/flyers/${event.flyerId}`, poster: true } : null;
+}
+
 /** The event the home page promotes: the featured one if it is upcoming, else the next one. */
 export function heroEvent(): EventRow | null {
 	const upcoming = upcomingEvents();
@@ -286,6 +295,6 @@ export function winnerOf(results: PublishPayload | null): {
 /** Deletes an event with everything stored for it: rows (cascade) and its files on disk. */
 export async function deleteEvent(id: string) {
 	db().delete(events).where(eq(events.id, id)).run();
-	for (const dir of ['flyers', 'proofs', 'decks', 'manual-decks'])
+	for (const dir of ['flyers', 'proofs', 'decks', 'manual-decks', 'reviews'])
 		await rm(resolve(siteEnv.dataDir, dir, id), { recursive: true, force: true });
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Mail } from '@lucide/svelte';
 	import NewsletterForm from '$lib/components/NewsletterForm.svelte';
+	import PhotoMarquee from '$lib/components/PhotoMarquee.svelte';
 	import PastCard from '$lib/components/PastCard.svelte';
 	import SectionHead from '$lib/components/SectionHead.svelte';
 	import ShowcaseCard from '$lib/components/ShowcaseCard.svelte';
@@ -59,13 +60,18 @@
 	</div>
 </section>
 
+{#if data.photos.length}
+	<!-- Pictures from the event reviews, sliding right to left -->
+	<PhotoMarquee photos={data.photos} />
+{/if}
+
 <!-- Upcoming -->
 <section class="shell pt-16">
 	<SectionHead label="Up next" title="Upcoming events" href="/events" linkText="All events" />
 	{#if data.upcoming.length}
 		<div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
 			{#each data.upcoming as u (u.event.id)}
-				<UpcomingCard event={u.event} spotsLeft={u.spotsLeft} />
+				<UpcomingCard event={u.event} spotsLeft={u.spotsLeft} cover={u.cover} />
 			{/each}
 		</div>
 	{:else}
@@ -87,7 +93,13 @@
 		/>
 		<div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
 			{#each data.past as p (p.event.id)}
-				<PastCard event={p.event} winner={p.winner} stats={p.stats} />
+				<PastCard
+					event={p.event}
+					winner={p.winner}
+					stats={p.stats}
+					recap={p.recap}
+					cover={p.cover}
+				/>
 			{/each}
 		</div>
 	</section>

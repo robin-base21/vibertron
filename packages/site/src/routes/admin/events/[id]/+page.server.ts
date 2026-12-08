@@ -4,7 +4,15 @@ import { signupState } from '$lib/seats';
 import { db } from '$lib/server/db';
 import { events, results, signups } from '$lib/server/db/schema';
 import { parseEventForm } from '$lib/server/eventForm';
-import { deleteEvent } from '$lib/server/events';
+import { deleteEvent, eventBySlug } from '$lib/server/events';
+import {
+	REVIEW_MAX_CHARS,
+	deleteReviewImage,
+	draftReview,
+	reviewImages,
+	reviewOf,
+	saveReview
+} from '$lib/server/reviews';
 import { announce, audienceOf } from '$lib/server/announce';
 import { mailConfigured } from '$lib/server/mail';
 import { siteEnv } from '$lib/server/env';
@@ -33,10 +41,14 @@ function loadEvent(id: string) {
 	return event;
 }
 
-export const load: PageServerLoad = ({ params, url }) => {
+export const load: PageServerLoad = async ({ params, url }) => {
 	const event = loadEvent(params.id);
 	const d = db();
 	const now = new Date();
+	const resultsAt =
+		d.select({ at: results.publishedAt }).from(results).where(eq(results.eventId, event.id)).get()
+			?.at ?? null;
+	const review = reviewOf(event.id);
 	return {
 		event,
 		signupForm: formOf(event),
@@ -80,9 +92,15 @@ export const load: PageServerLoad = ({ params, url }) => {
 		})),
 		/** Earlier flyers of every event, to start a new one from. */
 		flyerSources: flyerSources(),
-		resultsAt:
-			d.select({ at: results.publishedAt }).from(results).where(eq(results.eventId, event.id)).get()
-				?.at ?? null
+		resultsAt,
+		/** Reviews are for events that have started (or have results). */
+		past: !!resultsAt || (!!event.startsAt && event.startsAt <= now),
+		review: {
+			body: review?.body ?? '',
+			publishedAt: review?.publishedAt ?? null,
+			updatedAt: review?.updatedAt ?? null
+		},
+		reviewImages: await reviewImages(event.id)
 	};
 };
 
@@ -231,6 +249,47 @@ export const actions: Actions = {
 	deleteFlyer: async ({ request, params }) => {
 		const event = loadEvent(params.id);
 		await deleteFlyer(event, String((await request.formData()).get('id') ?? ''));
+		return {};
+	},
+	/** Save the review; intent publish / unpublish also changes whether the event page shows it. */
+	saveReview: async ({ request, params }) => {
+		const event = loadEvent(params.id);
+		const data = await request.formData();
+		const body = String(data.get('body') ?? '').replace(/\r\n/g, '\n');
+		if (body.length > REVIEW_MAX_CHARS)
+			return fail(400, { reviewError: `The review can be at most ${REVIEW_MAX_CHARS} characters` });
+		const intent = data.get('intent');
+		if (intent === 'publish' && !body.trim())
+			return fail(400, { reviewError: 'Write something before publishing' });
+		saveReview(
+			event.id,
+			body,
+			intent === 'publish' ? true : intent === 'unpublish' ? false : undefined
+		);
+		return {
+			reviewSaved:
+				intent === 'publish' ? 'Published' : intent === 'unpublish' ? 'Unpublished' : 'Saved'
+		};
+	},
+	/** AI first draft (or a rewrite of the current text) from the event, its projects and notes. */
+	draftReview: async ({ request, params }) => {
+		const event = loadEvent(params.id);
+		const data = await request.formData();
+		const notes = String(data.get('notes') ?? '')
+			.trim()
+			.slice(0, 4000);
+		const current = String(data.get('body') ?? '').slice(0, REVIEW_MAX_CHARS);
+		try {
+			const results = eventBySlug(event.slug)?.results ?? null;
+			return { reviewDraft: await draftReview(event, results, notes, current) };
+		} catch (err) {
+			if (err instanceof Error) return fail(502, { reviewError: err.message });
+			throw err;
+		}
+	},
+	deleteReviewImage: async ({ request, params }) => {
+		const event = loadEvent(params.id);
+		await deleteReviewImage(event.id, String((await request.formData()).get('id') ?? ''));
 		return {};
 	},
 	remove: async ({ request, params }) => {

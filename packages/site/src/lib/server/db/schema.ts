@@ -223,3 +223,14 @@ export const flyers = sqliteTable(
 	},
 	(t) => [index('flyers_event_idx').on(t.eventId)]
 );
+
+/** The blog-style review of a past event, in Markdown (pictures in SITE_DATA_DIR/reviews/<eventId>/). */
+export const reviews = sqliteTable('reviews', {
+	eventId: text('event_id')
+		.primaryKey()
+		.references(() => events.id, { onDelete: 'cascade' }),
+	body: text('body').notNull().default(''),
+	/** null while it's a draft. */
+	publishedAt: integer('published_at', { mode: 'timestamp_ms' }),
+	updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+});

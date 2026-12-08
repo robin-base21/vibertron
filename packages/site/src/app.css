@@ -51,3 +51,66 @@
 @utility shell {
 	@apply mx-auto w-full max-w-6xl px-4 sm:px-6;
 }
+
+/* Event reviews (Markdown from renderReview). */
+@layer components {
+	.review {
+		@apply leading-relaxed text-ink/85;
+	}
+	.review > * + * {
+		@apply mt-4;
+	}
+	.review h3 {
+		@apply mt-9 text-2xl font-semibold tracking-tight text-ink;
+	}
+	.review h4 {
+		@apply mt-7 text-xl font-semibold text-ink;
+	}
+	.review a {
+		@apply underline decoration-brand decoration-2 underline-offset-2 hover:text-brand-deep;
+	}
+	.review strong {
+		@apply font-semibold text-ink;
+	}
+	.review ul {
+		@apply list-disc pl-6;
+	}
+	.review ol {
+		@apply list-decimal pl-6;
+	}
+	.review li + li {
+		@apply mt-1.5;
+	}
+	.review blockquote {
+		@apply border-l-4 border-brand pl-4 text-ink/75 italic;
+	}
+	.review code {
+		@apply rounded bg-cream px-1.5 py-0.5 font-mono text-[0.9em];
+	}
+	.review pre {
+		@apply overflow-x-auto rounded-xl bg-cream p-4 text-sm;
+	}
+	.review pre code {
+		@apply bg-transparent p-0;
+	}
+	.review hr {
+		@apply my-8 border-t-2 border-dashed border-ink/30;
+	}
+	.review table {
+		@apply w-full border-collapse text-base;
+	}
+	.review th,
+	.review td {
+		@apply border border-ink/25 px-3 py-1.5 text-left;
+	}
+	/* A picture: a block of its own, caption below. */
+	.review .review-figure {
+		@apply my-6 block;
+	}
+	.review .review-figure img {
+		@apply w-full rounded-2xl border-2 border-ink shadow-[4px_4px_0_0_var(--color-ink)];
+	}
+	.review .review-caption {
+		@apply mt-2 block text-center text-sm text-ink/60;
+	}
+}
