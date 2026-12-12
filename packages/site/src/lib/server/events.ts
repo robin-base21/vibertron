@@ -3,6 +3,7 @@ import { rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { and, asc, desc, eq, gte, isNull, lt, or } from 'drizzle-orm';
 import { seatsLeft } from '$lib/seats';
+import { flyerPlaceholder } from './flyers';
 import { previewsFor } from './previews';
 import { db } from './db';
 import { siteEnv } from './env';
@@ -264,13 +265,22 @@ export function showcaseItems(past: PastEvent[] = pastEvents()): ShowcaseItem[] 
 /** Team dot colour for manually added projects (no team colour from the event app). */
 const MANUAL_TEAM_COLOR = '#121212';
 
+/** Picture on an event card: `blur` (a data: URI) shows until it has loaded. */
+export interface Cover {
+	src: string;
+	blur: string | null;
+	poster: boolean;
+}
+
 /** Picture on an event card: the review's first photo, else the poster. */
-export function coverOf(
+export async function coverOf(
 	event: Pick<EventRow, 'flyerId'>,
-	reviewImage: string | null = null
-): { src: string; poster: boolean } | null {
-	if (reviewImage) return { src: reviewImage, poster: false };
-	return event.flyerId ? { src: `/flyers/${event.flyerId}`, poster: true } : null;
+	reviewImage: { src: string; blur: string | null } | null = null
+): Promise<Cover | null> {
+	if (reviewImage) return { ...reviewImage, poster: false };
+	if (!event.flyerId) return null;
+	const blur = (await flyerPlaceholder(event.flyerId))?.blur ?? null;
+	return { src: `/flyers/${event.flyerId}`, blur, poster: true };
 }
 
 /** The event the home page promotes: the featured one if it is upcoming, else the next one. */

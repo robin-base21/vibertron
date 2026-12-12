@@ -1,3 +1,4 @@
+import { topicLabel, type ContactMessage } from '$lib/contact';
 import { formatDate, formatTime, paragraphs } from '$lib/format';
 import { linkLovableHtml } from '$lib/lovable';
 import { refundDeadline } from '$lib/refund';
@@ -24,9 +25,13 @@ export interface Rendered {
 	text: string;
 }
 
-interface Block {
+export interface Block {
 	/** Paragraph text (escaped here). */
 	p?: string;
+	/** Someone's own words, line breaks kept (escaped here). */
+	quote?: string;
+	/** A row of up to three pictures (absolute URLs). */
+	images?: { src: string; alt: string }[];
 	/** Key/value detail rows. */
 	details?: [string, string, string?][];
 	button?: { label: string; href: string };
@@ -39,6 +44,17 @@ function layout(origin: string, heading: string, blocks: Block[], footer: string
 		.map((b) => {
 			if (b.p)
 				return `<p style="margin:0 0 16px;font-size:16px;line-height:1.5;color:${INK}">${linkLovableHtml(esc(b.p), `color:${INK}`)}</p>`;
+			if (b.images?.length) {
+				const w = Math.floor(100 / b.images.length);
+				return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;width:100%"><tr>${b.images
+					.map(
+						(im, i) =>
+							`<td width="${w}%" style="padding:0 ${i < b.images!.length - 1 ? 6 : 0}px 0 0;vertical-align:top"><img src="${esc(im.src)}" alt="${esc(im.alt)}" width="100%" style="display:block;width:100%;height:auto;border:2px solid ${INK};border-radius:10px"></td>`
+					)
+					.join('')}</tr></table>`;
+			}
+			if (b.quote)
+				return `<p style="margin:0 0 20px;padding:2px 0 2px 14px;border-left:4px solid ${BRAND};font-size:16px;line-height:1.5;color:${INK}">${esc(b.quote).replace(/\n/g, '<br>')}</p>`;
 			if (b.details)
 				return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;width:100%;border:2px solid ${INK};border-radius:12px">${b.details
 					.map(
@@ -70,6 +86,7 @@ function plain(heading: string, blocks: Block[], footer: string): string {
 	const lines = [heading, ''];
 	for (const b of blocks) {
 		if (b.p) lines.push(b.p, '');
+		if (b.quote) lines.push(b.quote, '');
 		if (b.details) {
 			for (const [k, v, href] of b.details) lines.push(`${k}: ${v}${href ? ` (${href})` : ''}`);
 			lines.push('');
@@ -81,7 +98,7 @@ function plain(heading: string, blocks: Block[], footer: string): string {
 	return lines.join('\n');
 }
 
-function render(
+export function render(
 	origin: string,
 	subject: string,
 	heading: string,
@@ -311,6 +328,28 @@ export function organiserCancelledMail(
 					]
 				: []),
 			{ button: { label: 'Open the signups', href: o.adminUrl } }
+		],
+		'OurBusan.vibe admin notification.'
+	);
+}
+
+/** To the organisers: a message from the contact form (replies go to the sender). */
+export function contactMail(origin: string, m: ContactMessage): Rendered {
+	return render(
+		origin,
+		`Message from ${m.name}: ${topicLabel(m.topic)}`,
+		`${m.name} wrote to us`,
+		[
+			{ quote: m.message },
+			{
+				details: [
+					['Name', m.name],
+					['Email', m.email, `mailto:${m.email}`],
+					['About', topicLabel(m.topic)]
+				]
+			},
+			{ p: 'Reply to this email to answer them.' },
+			{ button: { label: 'Open the messages', href: `${origin}/admin/messages` } }
 		],
 		'OurBusan.vibe admin notification.'
 	);

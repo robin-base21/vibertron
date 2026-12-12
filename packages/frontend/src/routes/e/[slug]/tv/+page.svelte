@@ -8,6 +8,8 @@
 	import MessageBubbles from '$lib/blueprint/live/MessageBubbles.svelte';
 	import TeamStrip from '$lib/blueprint/live/TeamStrip.svelte';
 	import VotingPanel from '$lib/blueprint/live/VotingPanel.svelte';
+	import SponsorPanel from '$lib/blueprint/live/SponsorPanel.svelte';
+	import { SiteSponsors } from '$lib/blueprint/live/sponsors.svelte';
 	import { LiveEvent, livePhase } from '$lib/blueprint/live.svelte';
 	import { startFixture } from '$lib/blueprint/liveFixture';
 	import { clock } from '$lib/stores/clock.svelte';
@@ -30,6 +32,15 @@
 	});
 
 	const snap = $derived(liveEvent.snapshot);
+
+	/** The event's sponsors on the public site: the panel, and prize sponsors in the results. */
+	const sponsors = new SiteSponsors();
+	const eventId = $derived(snap?.event.id ?? null);
+	$effect(() => {
+		if (!eventId || data.fixture) return;
+		const id = eventId;
+		return untrack(() => sponsors.start(id, data.slug));
+	});
 	const phase = $derived(livePhase(snap, liveEvent.error, clock.now));
 	const teams = $derived(phase === 'pre' ? [] : (snap?.teams ?? []));
 	let mainH = $state(0);
@@ -81,6 +92,7 @@
 					{teams}
 					projects={snap.projects}
 					bind:highlightTeamId={voteHighlight}
+					prizes={sponsors.prizes}
 					wide
 					class="min-h-[46%] shrink-0 text-[1.1em]"
 				/>
@@ -168,6 +180,10 @@
 				{/if}
 			</div>
 
+			{#if !data.fixture}
+				<SponsorPanel sponsors={sponsors.list} class="shrink-0" />
+			{/if}
+
 			<footer class="flex shrink-0 flex-col gap-[0.6em] border-t border-bp-line/40 pt-[1em]">
 				<div class="flex items-baseline justify-between gap-[1em]">
 					<span class="bp-label text-[1.3em] font-semibold">
@@ -195,8 +211,5 @@
 </main>
 
 {#if winnerColor}
-	<Fireworks
-		colors={[winnerColor, '#f5f5f5']}
-		class="fixed inset-0 z-40 h-dvh w-screen"
-	/>
+	<Fireworks colors={[winnerColor, '#f5f5f5']} class="fixed inset-0 z-40 h-dvh w-screen" />
 {/if}

@@ -41,8 +41,11 @@ export function reviewPictures(md: string, eventId: string): { id: string; capti
 const safeHref = (href: string) =>
 	/^(https?:|mailto:)/i.test(href) || /^\/(?!\/)/.test(href) || href.startsWith('#');
 
+/** Size and blurred stand-in (a data: URI) of a picture, by picture id. */
+type Placeholders = Map<string, { width: number; height: number; blur: string | null }>;
+
 /** Markdown to HTML for the review of `eventId`. */
-export function renderReview(md: string, eventId: string): string {
+export function renderReview(md: string, eventId: string, placeholders?: Placeholders): string {
 	let inLink = 0;
 	const marked = new Marked({ gfm: true, breaks: true });
 	marked.use({
@@ -67,7 +70,10 @@ export function renderReview(md: string, eventId: string): string {
 				const m = IMAGE.exec(href);
 				if (!m || m[1] !== eventId) return '';
 				const caption = text.trim();
-				return `<span class="review-figure"><img src="${esc(href)}" alt="${esc(caption)}" loading="lazy">${
+				const p = placeholders?.get(m[2]!);
+				const size = p ? ` width="${p.width}" height="${p.height}"` : '';
+				const blur = p?.blur ? ` style="background-image:url(${esc(p.blur)})"` : '';
+				return `<span class="review-figure"><img src="${esc(href)}" alt="${esc(caption)}" loading="lazy"${size}${blur}>${
 					caption ? `<span class="review-caption">${esc(caption)}</span>` : ''
 				}</span>`;
 			},

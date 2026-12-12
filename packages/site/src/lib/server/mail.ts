@@ -7,7 +7,16 @@ import { siteEnv } from './env';
 // is only stored (and logged), so the admin "Emails" page shows what would have gone out.
 
 export type MailKind =
-	'confirm' | 'resume' | 'done' | 'promoted' | 'paid' | 'announce' | 'cancelled' | 'organiser';
+	| 'confirm'
+	| 'resume'
+	| 'done'
+	| 'promoted'
+	| 'paid'
+	| 'announce'
+	| 'cancelled'
+	| 'organiser'
+	| 'contact'
+	| 'recap';
 
 export interface Mail {
 	kind: MailKind;
@@ -18,18 +27,21 @@ export interface Mail {
 	eventId?: string | null;
 	signupId?: string | null;
 	headers?: Record<string, string>;
+	/** Where replies go, instead of SITE_MAIL_REPLY_TO. */
+	replyTo?: string;
 }
 
 const API = 'https://api.resend.com';
 
 function body(m: Mail) {
+	const replyTo = m.replyTo || siteEnv.mailReplyTo;
 	return {
 		from: siteEnv.mailFrom,
 		to: [m.to],
 		subject: m.subject,
 		html: m.html,
 		text: m.text,
-		...(siteEnv.mailReplyTo ? { reply_to: siteEnv.mailReplyTo } : {}),
+		...(replyTo ? { reply_to: replyTo } : {}),
 		...(m.headers ? { headers: m.headers } : {})
 	};
 }

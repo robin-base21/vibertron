@@ -3,6 +3,7 @@
 	import { untrack } from 'svelte';
 	import { fade, fly, scale } from 'svelte/transition';
 	import TeamSwatch from '$lib/components/TeamSwatch.svelte';
+	import { names } from './sponsors.svelte';
 	import { groupRows, pitchRanking, teamLabel, winnerByDraw } from './voting';
 
 	interface Props {
@@ -13,6 +14,8 @@
 		highlightTeamId?: string | null;
 		/** Delay between pitch reveals. */
 		revealMs?: number;
+		/** Sponsor names by the place their prize is for (results). */
+		prizes?: Map<number, string[]>;
 		/** Lists in two columns (TV: the panel spans the main view). */
 		wide?: boolean;
 		class?: string;
@@ -24,6 +27,7 @@
 		projects,
 		highlightTeamId = $bindable(null),
 		revealMs = 2600,
+		prizes = new Map(),
 		wide = false,
 		class: className = ''
 	}: Props = $props();
@@ -261,6 +265,11 @@
 						/>{/if}
 					<span class="bp-label">{teamLabel(winner.team)}</span>
 				</p>
+				{#if prizes.get(winner.rank)}
+					<p class="bp-label text-[1em] text-bp-accent">
+						Prize by {names(prizes.get(winner.rank)!)}
+					</p>
+				{/if}
 				<p class="font-mono text-[0.85em] opacity-70">
 					{winner.points} PTS · {winner.firsts}× #1
 					{#if winnerByDraw(ranking)}· DECIDED BY DRAW{/if}
@@ -285,6 +294,9 @@
 							>
 						</span>
 						<span class="flex gap-[0.4em] font-mono text-[0.85em] whitespace-nowrap tabular-nums">
+							{#if prizes.get(r.rank)}<span class="bp-label text-bp-accent"
+									>Prize by {names(prizes.get(r.rank)!)}</span
+								>{/if}
 							<span>{r.points} <span class="opacity-50">PTS</span></span>
 							{#if r.tieBrokenByDraw}<span class="opacity-60">DRAW</span>{/if}
 						</span>

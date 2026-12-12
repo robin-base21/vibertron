@@ -1,7 +1,14 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
 import { fixtureProjects, fixtureSnapshot, fixtureTeams, fixtureVoting } from '../fixtures';
-import { groupRows, pitchRanking, projectCounts, upsertProject, winnerByDraw, withVoting } from './voting';
+import {
+	groupRows,
+	pitchRanking,
+	projectCounts,
+	upsertProject,
+	winnerByDraw,
+	withVoting
+} from './voting';
 
 test('withVoting moves the event phase along with the voting state', () => {
 	const snap = fixtureSnapshot('live', 0, 'group');

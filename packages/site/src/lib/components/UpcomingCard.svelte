@@ -17,7 +17,7 @@
 		};
 		spotsLeft: number | null;
 		/** The poster, if there is one. */
-		cover?: { src: string; poster: boolean } | null;
+		cover?: { src: string; blur: string | null; poster: boolean } | null;
 	}
 
 	let { event, spotsLeft, cover = null }: Props = $props();

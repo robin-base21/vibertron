@@ -15,6 +15,7 @@ import { aiJson } from './ai';
 import { db } from './db';
 import { events, reviews } from './db/schema';
 import { siteEnv } from './env';
+import { placeholderOf, type Placeholder } from './placeholders';
 import { showcaseItems, type EventRow } from './events';
 import type { PublishPayload } from 'common';
 
@@ -62,6 +63,9 @@ export async function reviewThumb(eventId: string, id: string): Promise<string |
 	}
 }
 
+const thumbPlaceholder = async (eventId: string, id: string) =>
+	placeholderOf(await reviewThumb(eventId, id));
+
 export const reviewOf = (eventId: string): ReviewRow | null =>
 	db().select().from(reviews).where(eq(reviews.eventId, eventId)).get() ?? null;
 
@@ -80,21 +84,29 @@ export function saveReview(eventId: string, body: string, publish?: boolean): Re
 }
 
 /** What the event page shows: null unless published and not empty. */
-export function publicReview(eventId: string) {
+export async function publicReview(eventId: string) {
 	const row = reviewOf(eventId);
 	if (!row?.publishedAt || !row.body.trim()) return null;
+	const ids = reviewImageIds(row.body, eventId);
+	const placeholders = new Map<string, Placeholder>();
+	await Promise.all(
+		ids.map(async (id) => {
+			const p = await placeholderOf(reviewImageFile(eventId, id, 'webp'));
+			if (p) placeholders.set(id, p);
+		})
+	);
 	return {
-		html: renderReview(row.body, eventId),
+		html: renderReview(row.body, eventId, placeholders),
 		excerpt: reviewExcerpt(row.body),
-		image: reviewImageIds(row.body, eventId)[0] ?? null,
+		image: ids[0] ?? null,
 		publishedAt: row.publishedAt
 	};
 }
 
 /** For the past-event cards: opening lines and first picture (small copy) of published reviews. */
-export function reviewTeasers(
+export async function reviewTeasers(
 	eventIds: string[]
-): Map<string, { excerpt: string; image: string | null }> {
+): Promise<Map<string, { excerpt: string; image: { src: string; blur: string | null } | null }>> {
 	if (!eventIds.length) return new Map();
 	const rows = db()
 		.select()
@@ -102,30 +114,34 @@ export function reviewTeasers(
 		.where(and(inArray(reviews.eventId, eventIds), isNotNull(reviews.publishedAt)))
 		.all();
 	return new Map(
-		rows
-			.filter((r) => r.body.trim())
-			.map((r) => {
-				const first = reviewImageIds(r.body, r.eventId)[0];
-				return [
-					r.eventId,
-					{
-						excerpt: reviewExcerpt(r.body, 140),
-						image: first ? `${reviewImageUrl(r.eventId, first)}?thumb` : null
-					}
-				];
-			})
+		await Promise.all(
+			rows
+				.filter((r) => r.body.trim())
+				.map(async (r) => {
+					const first = reviewImageIds(r.body, r.eventId)[0];
+					const image = first
+						? {
+								src: `${reviewImageUrl(r.eventId, first)}?thumb`,
+								blur: (await thumbPlaceholder(r.eventId, first))?.blur ?? null
+							}
+						: null;
+					return [r.eventId, { excerpt: reviewExcerpt(r.body, 140), image }] as const;
+				})
+		)
 	);
 }
 
 export interface ReviewPhoto {
 	src: string;
+	/** Size and blurred stand-in, so the strip has its final width before the photos load. */
+	placeholder: Placeholder | null;
 	caption: string;
 	eventSlug: string;
 	eventName: string;
 }
 
 /** Pictures of published reviews, newest event first (for the home page carousel). */
-export function recentReviewPhotos(limit = 24): ReviewPhoto[] {
+export async function recentReviewPhotos(limit = 24): Promise<ReviewPhoto[]> {
 	const rows = db()
 		.select({ body: reviews.body, event: events })
 		.from(reviews)
@@ -133,16 +149,18 @@ export function recentReviewPhotos(limit = 24): ReviewPhoto[] {
 		.where(and(isNotNull(reviews.publishedAt), eq(events.published, true)))
 		.orderBy(desc(events.startsAt))
 		.all();
-	return rows
-		.flatMap(({ body, event }) =>
-			reviewPictures(body, event.id).map((p) => ({
-				src: `${reviewImageUrl(event.id, p.id)}?thumb`,
-				caption: p.caption,
-				eventSlug: event.slug,
-				eventName: event.name
-			}))
-		)
+	const photos = rows
+		.flatMap(({ body, event }) => reviewPictures(body, event.id).map((p) => ({ ...p, event })))
 		.slice(0, limit);
+	return Promise.all(
+		photos.map(async ({ id, caption, event }) => ({
+			src: `${reviewImageUrl(event.id, id)}?thumb`,
+			placeholder: await thumbPlaceholder(event.id, id),
+			caption,
+			eventSlug: event.slug,
+			eventName: event.name
+		}))
+	);
 }
 
 /** May the public load this picture? Only when the published review uses it. */

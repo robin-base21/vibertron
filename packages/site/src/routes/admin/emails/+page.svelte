@@ -11,7 +11,9 @@
 		paid: 'Payment received',
 		announce: 'Announcement',
 		cancelled: 'Cancelled',
-		organiser: 'To organisers'
+		organiser: 'To organisers',
+		contact: 'Contact form',
+		recap: 'Sponsor recap'
 	};
 	const STATUS: Record<string, string> = {
 		sent: 'pill',

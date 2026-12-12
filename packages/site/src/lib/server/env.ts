@@ -69,6 +69,10 @@ export const siteEnv = {
 		}
 		return 'vibe.ourbusan.life';
 	},
+	/** Plausible Stats API key (read-only), for page views in sponsor recaps; optional. */
+	get plausibleApiKey() {
+		return env.SITE_PLAUSIBLE_API_KEY ?? '';
+	},
 	get secureCookies() {
 		return env.COOKIE_SECURE === 'true';
 	}

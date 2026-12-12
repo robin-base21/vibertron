@@ -1,6 +1,7 @@
 <script lang="ts">
 	interface Photo {
 		src: string;
+		placeholder: { width: number; height: number; blur: string | null } | null;
 		caption: string;
 		eventSlug: string;
 		eventName: string;
@@ -31,8 +32,11 @@
 					<img
 						src={p.src}
 						alt={repeat ? '' : p.caption || `Photo from ${p.eventName}`}
+						width={p.placeholder?.width}
+						height={p.placeholder?.height}
+						style:background-image={p.placeholder?.blur && `url(${p.placeholder.blur})`}
 						decoding="async"
-						class="h-40 w-auto rounded-xl border-2 border-white/90 sm:h-56"
+						class="h-40 w-auto max-w-none rounded-xl border-2 border-white/90 bg-cover sm:h-56"
 					/>
 					<span
 						class="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-ink"

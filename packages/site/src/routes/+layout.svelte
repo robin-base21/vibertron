@@ -1,7 +1,10 @@
 <script lang="ts">
 	import '../app.css';
+	import { dev } from '$app/environment';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
+	import { PLAUSIBLE_DOMAIN, PLAUSIBLE_HOST } from '$lib/analytics';
 	import { Menu, X } from '@lucide/svelte';
 	import Logo from '$lib/components/Logo.svelte';
 	import NewsletterForm from '$lib/components/NewsletterForm.svelte';
@@ -23,6 +26,8 @@
 		{ href: '/admin/events/new', label: 'New event' },
 		{ href: '/admin/showcase', label: 'Showcase' },
 		{ href: '/admin/subscribers', label: 'Subscribers' },
+		{ href: '/admin/sponsors', label: 'Sponsors' },
+		{ href: '/admin/messages', label: 'Messages' },
 		{ href: '/admin/emails', label: 'Emails' }
 	];
 	/** "Events" covers the events list and event pages, not the other admin pages. */
@@ -35,6 +40,24 @@
 		return path.startsWith(href);
 	};
 
+	/**
+	 * Plausible (visitor statistics, no cookies). Decided once per page load: the script follows
+	 * navigation itself, and adding it twice would count twice. Not on /unsubscribe, whose link
+	 * carries an email address, nor for admins.
+	 */
+	const analytics = untrack(
+		() => !dev && !data.admin && !admin && page.url.pathname !== '/unsubscribe'
+	);
+	$effect(() => {
+		// Signed in after the script loaded: its own opt-out flag, which stays on this browser.
+		if (!data.admin) return;
+		try {
+			localStorage.setItem('plausible_ignore', 'true');
+		} catch {
+			/* storage blocked */
+		}
+	});
+
 	/** Mobile menu: closed after every navigation and on Escape. */
 	let menuOpen = $state(false);
 	afterNavigate(() => (menuOpen = false));
@@ -46,6 +69,9 @@
 		name="description"
 		content="Hackathons and vibeathons: sign up for the next event and see what people built at the last ones."
 	/>
+	{#if analytics}
+		<script defer data-domain={PLAUSIBLE_DOMAIN} src="{PLAUSIBLE_HOST}/js/script.js"></script>
+	{/if}
 </svelte:head>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (menuOpen = false)} />
@@ -64,7 +90,11 @@
 					class={[
 						'rounded-full px-3 py-1 hover:bg-white/10',
 						adminActive(item.href) && 'bg-white/15 font-semibold'
-					]}>{item.label}</a
+					]}
+					>{item.label}{#if item.href === '/admin/messages' && data.openMessages}
+						<span class="relative ml-1 rounded-full bg-brand px-1.5 text-xs font-semibold text-ink"
+							>{data.openMessages}<span class="sr-only"> open</span></span
+						>{/if}</a
 				>
 			{/each}
 			<form method="POST" action="/admin/logout" class="ml-auto">
@@ -175,6 +205,9 @@
 				<span class="font-semibold">OurBusan.vibe</span>
 				<a href="/about" class="text-white/75 hover:text-white">How an event works</a>
 				<a href="/about#faq" class="text-white/75 hover:text-white">FAQ</a>
+				<a href="/sponsors" class="text-white/75 hover:text-white">Become a sponsor</a>
+				<a href="/contact" class="text-white/75 hover:text-white">Contact</a>
+				<a href="https://ourbusan.life" class="text-white/75 hover:text-white">ourbusan.life</a>
 			</div>
 			<div class="flex flex-col gap-3 sm:col-span-2">
 				<span class="font-semibold">Build something in one afternoon</span>

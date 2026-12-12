@@ -14,7 +14,7 @@
 		/** Opening lines of the published review. */
 		recap?: string | null;
 		/** Review photo or poster. */
-		cover?: { src: string; poster: boolean } | null;
+		cover?: { src: string; blur: string | null; poster: boolean } | null;
 	}
 
 	let { event, winner, stats, recap = null, cover = null }: Props = $props();

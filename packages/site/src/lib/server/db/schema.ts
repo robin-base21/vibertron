@@ -167,12 +167,63 @@ export const manualProjects = sqliteTable(
 	(t) => [index('manual_projects_event_idx').on(t.eventId)]
 );
 
+/** Companies (and others) that support events, shown on /sponsors and their events' pages. */
+export const sponsors = sqliteTable('sponsors', {
+	id: text('id').primaryKey(),
+	name: text('name').notNull(),
+	url: text('url'),
+	/** Where their event recap goes; never shown publicly. */
+	contactEmail: text('contact_email'),
+	/** PNG in SITE_DATA_DIR/sponsor-logos/; changes name when replaced. */
+	logoRef: text('logo_ref'),
+	/** The logo has a see-through background (the venue TV can show it in white). */
+	logoTransparent: integer('logo_transparent', { mode: 'boolean' }).notNull().default(false),
+	createdAt: createdAt()
+});
+
+/** A sponsor's support for one event. */
+export const eventSponsors = sqliteTable(
+	'event_sponsors',
+	{
+		eventId: text('event_id')
+			.notNull()
+			.references(() => events.id, { onDelete: 'cascade' }),
+		sponsorId: text('sponsor_id')
+			.notNull()
+			.references(() => sponsors.id, { onDelete: 'cascade' }),
+		/** What they gave, in a few words ("1st prize", "Credits for everyone"). */
+		contribution: text('contribution').notNull().default(''),
+		/** The place their prize is for (1 = winner); null: not a prize for a place. */
+		place: integer('place'),
+		/** Order on the event page. */
+		position: integer('position').notNull().default(0)
+	},
+	(t) => [primaryKey({ columns: [t.eventId, t.sponsorId] })]
+);
+
+/** Messages from the contact form (the address isn't confirmed). */
+export const messages = sqliteTable(
+	'messages',
+	{
+		id: text('id').primaryKey(),
+		name: text('name').notNull(),
+		email: text('email').notNull(),
+		/** A key of CONTACT_TOPICS. */
+		topic: text('topic').notNull(),
+		message: text('message').notNull(),
+		/** Dealt with, marked by an admin. */
+		handledAt: integer('handled_at', { mode: 'timestamp_ms' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('messages_created_idx').on(t.createdAt)]
+);
+
 /** Every email the site sends (or, without RESEND_API_KEY, only logs), newest first in the admin. */
 export const emails = sqliteTable(
 	'emails',
 	{
 		id: text('id').primaryKey(),
-		/** confirm | resume | done | promoted | paid | announce */
+		/** A MailKind (mail.ts): confirm, resume, done, announce, contact, ... */
 		kind: text('kind').notNull(),
 		to: text('to').notNull(),
 		subject: text('subject').notNull(),

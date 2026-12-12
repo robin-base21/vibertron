@@ -30,6 +30,13 @@ describe('renderReview', () => {
 		const ok = renderReview(`![Team photo](/reviews/${EV}/${IMG})`, EV);
 		expect(ok).toContain(`<img src="/reviews/${EV}/${IMG}" alt="Team photo" loading="lazy">`);
 		expect(ok).toContain('<span class="review-caption">Team photo</span>');
+		const sized = renderReview(
+			`![](/reviews/${EV}/${IMG})`,
+			EV,
+			new Map([[IMG, { width: 1600, height: 900, blur: 'data:image/webp;base64,AA==' }]])
+		);
+		expect(sized).toContain('width="1600" height="900"');
+		expect(sized).toContain('background-image:url(data:image/webp;base64,AA==)');
 		expect(renderReview(`![x](/reviews/other/${IMG})`, EV)).not.toContain('<img');
 		expect(renderReview('![x](https://tracker.example/p.gif)', EV)).not.toContain('<img');
 	});

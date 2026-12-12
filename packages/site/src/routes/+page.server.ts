@@ -10,30 +10,34 @@ import {
 import { recentReviewPhotos, reviewTeasers } from '$lib/server/reviews';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = () => {
+export const load: PageServerLoad = async () => {
 	const past = pastEvents(6);
-	const recaps = reviewTeasers(past.map((p) => p.event.id));
+	const recaps = await reviewTeasers(past.map((p) => p.event.id));
 	return {
-		upcoming: upcomingEvents().map((event) => ({
-			event,
-			spotsLeft: spotsLeft(event),
-			cover: coverOf(event)
-		})),
-		photos: recentReviewPhotos(),
+		upcoming: await Promise.all(
+			upcomingEvents().map(async (event) => ({
+				event,
+				spotsLeft: spotsLeft(event),
+				cover: await coverOf(event)
+			}))
+		),
+		photos: await recentReviewPhotos(),
 		hero: heroEvent(),
-		past: past.map(({ event, results }) => ({
-			event,
-			recap: recaps.get(event.id)?.excerpt ?? null,
-			cover: coverOf(event, recaps.get(event.id)?.image),
-			winner: winnerOf(results),
-			stats: results
-				? {
-						participants: results.event.participantCount,
-						teams: results.event.teamCount,
-						projects: results.projects.length
-					}
-				: null
-		})),
+		past: await Promise.all(
+			past.map(async ({ event, results }) => ({
+				event,
+				recap: recaps.get(event.id)?.excerpt ?? null,
+				cover: await coverOf(event, recaps.get(event.id)?.image),
+				winner: winnerOf(results),
+				stats: results
+					? {
+							participants: results.event.participantCount,
+							teams: results.event.teamCount,
+							projects: results.projects.length
+						}
+					: null
+			}))
+		),
 		showcase: showcaseItems(past).slice(0, 6)
 	};
 };

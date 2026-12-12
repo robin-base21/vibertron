@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, rename, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { eq, inArray } from 'drizzle-orm';
+import sharp from 'sharp';
 import { db } from './db';
 import { linkPreviews } from './db/schema';
 import { siteEnv } from './env';
@@ -20,6 +21,37 @@ const RETRY_MS = { none: 7 * 86_400_000, error: 86_400_000 } as const;
 
 export const previewDir = () => resolve(siteEnv.dataDir, 'previews');
 const fileBase = (url: string) => createHash('sha256').update(url).digest('hex').slice(0, 32);
+
+/**
+ * Sites offer preview images of a megabyte or more; the cards are about 400 px wide. They get a copy
+ * this wide (sharp on a 2x screen), made on first request.
+ */
+const WEB_WIDTH = 800;
+const webFile = (ref: string) => join(previewDir(), 'web', `${ref}.${WEB_WIDTH}.webp`);
+
+/** Path of the small copy, made if missing; null when the image can't be converted or is gone. */
+export async function previewWebCopy(ref: string): Promise<string | null> {
+	const out = webFile(ref);
+	if (await Bun.file(out).exists()) return out;
+	const src = join(previewDir(), ref);
+	if (!(await Bun.file(src).exists())) return null;
+	try {
+		const bytes = await sharp(src, { limitInputPixels: 50_000_000 })
+			.rotate()
+			.resize({ width: WEB_WIDTH, withoutEnlargement: true })
+			.webp({ quality: 78 })
+			.toBuffer();
+		await mkdir(join(previewDir(), 'web'), { recursive: true });
+		// Write then rename, so a request racing this one never reads half a file.
+		const tmp = `${out}.${crypto.randomUUID()}.tmp`;
+		await Bun.write(tmp, bytes);
+		await rename(tmp, out);
+		return out;
+	} catch (err) {
+		console.error(`preview ${ref}: no small copy`, err);
+		return null;
+	}
+}
 
 /** The og:image (or twitter:image) of an HTML page, as an absolute URL. */
 export function findPreviewImage(html: string, base: URL): string | null {
@@ -85,6 +117,7 @@ async function fetchPreview(url: string) {
 		await mkdir(previewDir(), { recursive: true });
 		const ref = `${fileBase(url)}.${kind.ext}`;
 		await Bun.write(join(previewDir(), ref), image.bytes);
+		await rm(webFile(ref), { force: true });
 		save({ imageRef: ref, status: 'ok' });
 	} catch (err) {
 		save({
@@ -120,7 +153,7 @@ export function queuePreview(url: string) {
 }
 
 /**
- * Preview image paths (/previews/<file>) for these links; links never tried (or due a retry) are
+ * Preview image paths (/previews/<file>?v=<when fetched>) for these links; links never tried (or due a retry) are
  * queued, so a later page view shows them.
  */
 export function previewsFor(urls: string[]): Map<string, string> {
@@ -132,7 +165,8 @@ export function previewsFor(urls: string[]): Map<string, string> {
 	const out = new Map<string, string>();
 	for (const url of unique) {
 		const row = byUrl.get(url);
-		if (row?.status === 'ok' && row.imageRef) out.set(url, `/previews/${row.imageRef}`);
+		if (row?.status === 'ok' && row.imageRef)
+			out.set(url, `/previews/${row.imageRef}?v=${row.fetchedAt.getTime().toString(36)}`);
 		else if (!row || now - row.fetchedAt.getTime() > RETRY_MS[row.status as 'none' | 'error'])
 			queuePreview(url);
 	}
@@ -142,7 +176,10 @@ export function previewsFor(urls: string[]): Map<string, string> {
 /** Admin: forget a link's preview and fetch it again. */
 export async function refreshPreview(url: string) {
 	const row = db().select().from(linkPreviews).where(eq(linkPreviews.url, url)).get();
-	if (row?.imageRef) await rm(join(previewDir(), row.imageRef), { force: true });
+	if (row?.imageRef) {
+		await rm(join(previewDir(), row.imageRef), { force: true });
+		await rm(webFile(row.imageRef), { force: true });
+	}
 	db().delete(linkPreviews).where(eq(linkPreviews.url, url)).run();
 	queuePreview(url);
 }

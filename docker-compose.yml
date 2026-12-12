@@ -43,6 +43,8 @@ services:
       # the backend and everything else to the frontend. Set both only for a separate API host.
       - PUBLIC_API_URL=${PUBLIC_API_URL:-}
       - PUBLIC_WS_URL=${PUBLIC_WS_URL:-}
+      # The public site, where the venue TV gets the event's sponsors.
+      - PUBLIC_SITE_URL=${SITE_ORIGIN:-https://vibe.ourbusan.life}
     depends_on:
       - backend
     restart: unless-stopped
@@ -68,6 +70,7 @@ services:
       - SITE_MAIL_FROM=${SITE_MAIL_FROM:-OurBusan.vibe <hello@mail.base21.space>}
       - SITE_MAIL_REPLY_TO=${SITE_MAIL_REPLY_TO:-}
       - SITE_ADMIN_EMAIL=${SITE_ADMIN_EMAIL:-}
+      - SITE_PLAUSIBLE_API_KEY=${SITE_PLAUSIBLE_API_KEY:-}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - SITE_AI_PROVIDER=${SITE_AI_PROVIDER:-}
       - PPQ_API_KEY=${PPQ_API_KEY:-}

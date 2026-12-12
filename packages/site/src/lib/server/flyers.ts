@@ -8,6 +8,7 @@ import { db } from './db';
 import { events, flyers } from './db/schema';
 import { siteEnv } from './env';
 import type { EventRow } from './events';
+import { placeholderOf } from './placeholders';
 import { sniffImage } from './signups';
 
 // AI flyers: the event's own details + a style reference image + an optional prompt go to the image
@@ -45,9 +46,10 @@ export async function flyerVariant(
 		const img = sharp(flyerFile(eventId, ref), { limitInputPixels: 50_000_000 })
 			.rotate()
 			.resize({ width: FLYER_WEB_WIDTH, withoutEnlargement: true });
-		const bytes = await (format === 'jpeg'
-			? img.flatten({ background: '#ffffff' }).jpeg({ quality: 82, mozjpeg: true })
-			: img.webp({ quality: 80 })
+		const bytes = await (
+			format === 'jpeg'
+				? img.flatten({ background: '#ffffff' }).jpeg({ quality: 82, mozjpeg: true })
+				: img.webp({ quality: 80 })
 		).toBuffer();
 		await mkdir(join(flyerDir(eventId), 'web'), { recursive: true });
 		// Write then rename, so a request racing this one never reads half a file.
@@ -59,6 +61,12 @@ export async function flyerVariant(
 		console.error(`flyer ${ref}: no web copy`, err);
 		return null;
 	}
+}
+
+/** Size and blurred stand-in of a flyer, as pages show it. */
+export async function flyerPlaceholder(flyerId: string) {
+	const row = flyerById(flyerId);
+	return row ? placeholderOf(await flyerVariant(row.eventId, row.imageRef, 'webp')) : null;
 }
 
 async function removeVariants(eventId: string, ref: string) {

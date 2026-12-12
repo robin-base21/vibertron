@@ -33,6 +33,16 @@ import {
 } from '$lib/server/flyers';
 import { sendDoneIfReady, sendPaid, sendPromoted, signupLink } from '$lib/server/signupMail';
 import { confirmEmail, formOf, parseAnswers, promote } from '$lib/server/signups';
+import {
+	PRIZE_PLACES,
+	allSponsors,
+	moveEventSponsor,
+	removeEventSponsor,
+	setEventSponsor,
+	sponsorById,
+	sponsorsOf
+} from '$lib/server/sponsors';
+import { sendSponsorRecap } from '$lib/server/sponsorRecap';
 import type { Actions, PageServerLoad } from './$types';
 
 function loadEvent(id: string) {
@@ -100,7 +110,10 @@ export const load: PageServerLoad = async ({ params, url }) => {
 			publishedAt: review?.publishedAt ?? null,
 			updatedAt: review?.updatedAt ?? null
 		},
-		reviewImages: await reviewImages(event.id)
+		reviewImages: await reviewImages(event.id),
+		sponsors: sponsorsOf(event.id),
+		/** Everyone in the sponsor list, to add to this event. */
+		allSponsors: allSponsors().map((s) => ({ id: s.id, name: s.name }))
 	};
 };
 
@@ -291,6 +304,50 @@ export const actions: Actions = {
 		const event = loadEvent(params.id);
 		await deleteReviewImage(event.id, String((await request.formData()).get('id') ?? ''));
 		return {};
+	},
+	/** Add a sponsor to the event, or change what they gave. */
+	setSponsor: async ({ request, params }) => {
+		const event = loadEvent(params.id);
+		const data = await request.formData();
+		const sponsor = sponsorById(String(data.get('sponsorId') ?? ''));
+		if (!sponsor) return fail(400, { sponsorError: 'Pick a sponsor' });
+		const contribution = String(data.get('contribution') ?? '')
+			.trim()
+			.replace(/\s+/g, ' ')
+			.slice(0, 120);
+		const place = Number(data.get('place') ?? '');
+		setEventSponsor(
+			event.id,
+			sponsor.id,
+			contribution,
+			Number.isInteger(place) && place >= 1 && place <= PRIZE_PLACES ? place : null
+		);
+		return { sponsorSaved: sponsor.id };
+	},
+	moveSponsor: async ({ request, params }) => {
+		const data = await request.formData();
+		moveEventSponsor(
+			params.id,
+			String(data.get('sponsorId') ?? ''),
+			data.get('by') === 'up' ? -1 : 1
+		);
+		return {};
+	},
+	removeSponsor: async ({ request, params }) => {
+		removeEventSponsor(params.id, String((await request.formData()).get('sponsorId') ?? ''));
+		return {};
+	},
+	/** Email the sponsor their recap. */
+	sendRecap: async ({ request, params, url }) => {
+		const event = loadEvent(params.id);
+		const sponsorId = String((await request.formData()).get('sponsorId') ?? '');
+		try {
+			return { recapSent: { sponsorId, to: await sendSponsorRecap(url.origin, event, sponsorId) } };
+		} catch (err) {
+			return fail(400, {
+				recapError: { sponsorId, message: err instanceof Error ? err.message : 'Could not send' }
+			});
+		}
 	},
 	remove: async ({ request, params }) => {
 		const row = await signupOf(request, params.id);

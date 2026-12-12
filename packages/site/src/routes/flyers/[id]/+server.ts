@@ -34,7 +34,8 @@ export const GET: RequestHandler = async ({ params, cookies, url }) => {
 	return new Response(bytes, {
 		headers: {
 			'Content-Type': kind?.type ?? 'image/png',
-			'Cache-Control': admin ? 'private, max-age=3600' : 'public, max-age=86400',
+			// A flyer never changes under its id.
+			'Cache-Control': admin ? 'private, max-age=3600' : 'public, max-age=31536000, immutable',
 			'X-Content-Type-Options': 'nosniff',
 			...(download
 				? { 'Content-Disposition': `attachment; filename="${event?.slug ?? 'flyer'}-flyer.${ext}"` }

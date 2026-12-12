@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { Check, Copy, Download, Image, Send, Sparkles, Trash2, Upload } from '@lucide/svelte';
+	import EventSponsors from '$lib/components/EventSponsors.svelte';
 	import EventForm from '$lib/components/EventForm.svelte';
 	import ReviewEditor from '$lib/components/ReviewEditor.svelte';
 	import { formatDate, formatTime } from '$lib/format';
@@ -70,13 +71,14 @@
 	}
 
 	// ----- tabs, with what's left to do in each -----
-	type Tab = 'signups' | 'details' | 'flyer' | 'email' | 'review';
+	type Tab = 'signups' | 'details' | 'flyer' | 'email' | 'sponsors' | 'review';
 	/** The review tab appears once the event has started. */
 	const TABS: Tab[] = $derived([
 		'signups',
 		'details',
 		'flyer',
 		'email',
+		'sponsors',
 		...(data.past ? (['review'] as const) : [])
 	]);
 	const tab = $derived.by((): Tab => {
@@ -129,6 +131,7 @@
 		details: 'Details',
 		flyer: 'Flyer',
 		email: 'Email',
+		sponsors: 'Sponsors',
 		review: 'Review'
 	};
 	const tabHint = $derived<Record<Tab, string | null>>({
@@ -140,6 +143,7 @@
 				: null,
 		flyer: flyerTodo ? 'No flyer on the event page yet' : null,
 		email: emailTodo ? 'Subscribers haven’t been told yet' : null,
+		sponsors: null,
 		review: data.review.publishedAt ? null : 'No review on the event page yet'
 	});
 
@@ -431,6 +435,20 @@
 					? `; ${form.announced.failed} failed, see Emails`
 					: ''}.
 			</p>{/if}
+	</div>
+
+	<!-- Sponsors -->
+	<div class={[tab !== 'sponsors' && 'hidden']}>
+		<EventSponsors
+			eventId={data.event.id}
+			sponsors={data.sponsors}
+			allSponsors={data.allSponsors}
+			linked={!!(data.event.sourceSlug || data.event.sourceEventId)}
+			past={data.past}
+			error={form?.sponsorError ?? null}
+			recapSent={form?.recapSent ?? null}
+			recapError={form?.recapError ?? null}
+		/>
 	</div>
 
 	<!-- Review (past events) -->

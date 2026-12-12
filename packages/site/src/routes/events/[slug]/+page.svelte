@@ -175,7 +175,11 @@
 			<img
 				src={data.flyer.src}
 				alt="Flyer for {event.name}"
-				class="mb-2 w-full max-w-md rounded-2xl border-2 border-ink shadow-[4px_4px_0_0_var(--color-ink)]"
+				width={data.flyer.placeholder?.width}
+				height={data.flyer.placeholder?.height}
+				style:background-image={data.flyer.placeholder?.blur &&
+					`url(${data.flyer.placeholder.blur})`}
+				class="mb-2 h-auto w-full max-w-md rounded-2xl border-2 border-ink bg-cover shadow-[4px_4px_0_0_var(--color-ink)]"
 			/>
 		{/if}
 		{#each paragraphs(event.description) as p, i (i)}
@@ -249,3 +253,42 @@
 		</aside>
 	{/if}
 </section>
+
+{#if data.sponsors.length}
+	<section class="shell flex flex-col gap-5 pt-16" aria-labelledby="sponsors-title">
+		<div class="flex flex-wrap items-end justify-between gap-3">
+			<div class="flex flex-col items-start gap-2">
+				<span class="sticker">Sponsors</span>
+				<h2 id="sponsors-title" class="text-2xl font-semibold tracking-tight">Thanks to</h2>
+			</div>
+			<a class="text-sm underline decoration-brand underline-offset-2" href="/sponsors"
+				>Become a sponsor</a
+			>
+		</div>
+		<ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+			{#each data.sponsors as s (s.id)}
+				<li>
+					<svelte:element
+						this={s.url ? 'a' : 'div'}
+						href={s.url}
+						target={s.url ? '_blank' : undefined}
+						rel={s.url ? 'noopener' : undefined}
+						class={['flex h-full flex-col card', s.url && 'card-hover']}
+					>
+						<span class="grid h-24 place-items-center border-b-2 border-ink px-5 py-4">
+							{#if s.logo}
+								<img src={s.logo} alt={s.name} class="max-h-full max-w-full object-contain" />
+							{:else}
+								<span class="font-display text-xl">{s.name}</span>
+							{/if}
+						</span>
+						<span class="flex flex-col px-4 py-3 text-sm">
+							<strong>{s.name}</strong>
+							{#if s.contribution}<span class="text-ink/65">{s.contribution}</span>{/if}
+						</span>
+					</svelte:element>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
