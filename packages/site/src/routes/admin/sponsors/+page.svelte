@@ -54,6 +54,12 @@
 					value={s?.url ?? ''}
 				/>
 			</label>
+			<label class="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
+				About <span class="text-xs font-normal text-ink/55"
+					>Optional. One line on the sponsors page, e.g. “Coworking space in Busan, our venue”.</span
+				>
+				<input class="field" name="about" maxlength="140" value={s?.about ?? ''} />
+			</label>
 			<label class="flex flex-col gap-1 text-sm font-medium">
 				Contact email
 				<span class="text-xs font-normal text-ink/55"
@@ -132,6 +138,7 @@
 										aria-label="Website"><ExternalLink size={14} /></a
 									>{/if}
 							</p>
+							{#if s.about}<p class="text-sm text-ink/80">{s.about}</p>{/if}
 							<p class="text-sm break-all text-ink/65">{s.contactEmail ?? 'No contact email'}</p>
 							<p class="text-sm text-ink/65">
 								{#if s.events.length}

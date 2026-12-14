@@ -261,7 +261,7 @@
 				<span class="sticker">Sponsors</span>
 				<h2 id="sponsors-title" class="text-2xl font-semibold tracking-tight">Thanks to</h2>
 			</div>
-			<a class="text-sm underline decoration-brand underline-offset-2" href="/sponsors"
+			<a class="text-sm underline decoration-brand underline-offset-2" href="/sponsors/become"
 				>Become a sponsor</a
 			>
 		</div>

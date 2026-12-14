@@ -1,10 +1,11 @@
 import { mkdir, rename, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { and, asc, eq, inArray, max, or } from 'drizzle-orm';
+import { and, asc, eq, max, or } from 'drizzle-orm';
 import sharp from 'sharp';
 import { z } from 'zod';
 import { db } from './db';
-import { eventSponsors, events, sponsors } from './db/schema';
+import { eventSponsors, events, results, sponsors } from './db/schema';
+import { startOfToday } from './events';
 import { siteEnv } from './env';
 
 // Sponsors live in one list (admin → Sponsors) and are added to events with what they gave. They
@@ -23,6 +24,11 @@ export const SponsorFields = z.object({
 		.pipe(
 			z.union([z.literal(''), z.url({ protocol: /^https?$/, message: 'Check the website link' })])
 		)
+		.transform((s) => s || null),
+	about: z
+		.string()
+		.transform((s) => s.replace(/\s+/g, ' ').trim())
+		.pipe(z.string().max(140, 'Keep the about line under 140 characters'))
 		.transform((s) => s || null),
 	contactEmail: z
 		.string()
@@ -210,53 +216,80 @@ export interface SponsorCard {
 	id: string;
 	name: string;
 	url: string | null;
+	about: string | null;
 	logo: string | null;
-	/** Their published events, newest first, with what they gave. */
-	events: { slug: string; name: string; contribution: string }[];
+	logoTransparent: boolean;
+	/** Date of their first published event. */
+	since: Date | null;
+	/** Their published events, upcoming first, then newest first. */
+	events: {
+		slug: string;
+		name: string;
+		startsAt: Date | null;
+		upcoming: boolean;
+		contribution: string;
+		place: number | null;
+	}[];
 }
 
-/** Every sponsor, the ones that supported the latest events first. */
+/**
+ * Every sponsor, the ones behind the next (or latest) events first; sponsors not on a published
+ * event yet come last.
+ */
 export function publicSponsors(): SponsorCard[] {
 	const all = allSponsors();
-	const links = all.length
-		? db()
-				.select({
-					sponsorId: eventSponsors.sponsorId,
-					contribution: eventSponsors.contribution,
-					slug: events.slug,
-					name: events.name,
-					startsAt: events.startsAt
-				})
-				.from(eventSponsors)
-				.innerJoin(events, eq(events.id, eventSponsors.eventId))
-				.where(
-					and(
-						eq(events.published, true),
-						inArray(
-							eventSponsors.sponsorId,
-							all.map((s) => s.id)
-						)
-					)
-				)
-				.all()
-		: [];
-	const time = (d: Date | null) => d?.getTime() ?? 0;
+	if (!all.length) return [];
+	const today = startOfToday().getTime();
+	const links = db()
+		.select({
+			sponsorId: eventSponsors.sponsorId,
+			contribution: eventSponsors.contribution,
+			place: eventSponsors.place,
+			slug: events.slug,
+			name: events.name,
+			startsAt: events.startsAt,
+			finished: results.eventId
+		})
+		.from(eventSponsors)
+		.innerJoin(events, eq(events.id, eventSponsors.eventId))
+		.leftJoin(results, eq(results.eventId, events.id))
+		.where(eq(events.published, true))
+		.all();
+	// No date yet: still to come, so it sorts as the latest.
+	const time = (d: Date | null) => d?.getTime() ?? Number.MAX_SAFE_INTEGER;
 	return all
 		.map((s) => {
 			const mine = links
 				.filter((l) => l.sponsorId === s.id)
-				.sort((a, b) => time(b.startsAt) - time(a.startsAt));
+				.sort((a, b) => time(b.startsAt) - time(a.startsAt))
+				.map((l) => ({
+					slug: l.slug,
+					name: l.name,
+					startsAt: l.startsAt,
+					upcoming: !l.finished && time(l.startsAt) >= today,
+					contribution: l.contribution,
+					place: l.place
+				}));
+			const dated = mine.filter((e) => e.startsAt);
 			return {
 				card: {
 					id: s.id,
 					name: s.name,
 					url: s.url,
+					about: s.about,
 					logo: logoUrl(s),
-					events: mine.map((l) => ({ slug: l.slug, name: l.name, contribution: l.contribution }))
+					logoTransparent: s.logoTransparent,
+					since: dated.at(-1)?.startsAt ?? null,
+					events: mine
 				},
-				latest: time(mine[0]?.startsAt ?? null)
+				latest: mine.length ? time(mine[0]!.startsAt) : -1
 			};
 		})
-		.sort((a, b) => b.latest - a.latest)
+		.sort(
+			(a, b) =>
+				b.latest - a.latest ||
+				b.card.events.length - a.card.events.length ||
+				a.card.name.localeCompare(b.card.name)
+		)
 		.map((x) => x.card);
 }

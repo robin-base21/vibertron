@@ -1,15 +1,10 @@
-import { pastEvents, showcaseItems } from '$lib/server/events';
 import { publicSponsors } from '$lib/server/sponsors';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = () => {
-	const past = pastEvents();
+	const sponsors = publicSponsors();
 	return {
-		stats: {
-			builders: past.reduce((n, p) => n + (p.results?.event.participantCount ?? 0), 0),
-			events: past.length,
-			projects: showcaseItems(past).length
-		},
-		sponsors: publicSponsors()
+		sponsors,
+		eventsSupported: new Set(sponsors.flatMap((s) => s.events.map((e) => e.slug))).size
 	};
 };

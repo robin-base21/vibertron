@@ -12,7 +12,7 @@ import { events, manualProjects, projectCuration, results, signups } from './db/
 export type EventRow = typeof events.$inferSelect;
 
 /** An event counts as past once it has results or its start lies behind us (day granularity). */
-const startOfToday = () => {
+export const startOfToday = () => {
 	const d = new Date();
 	d.setHours(0, 0, 0, 0);
 	return d;

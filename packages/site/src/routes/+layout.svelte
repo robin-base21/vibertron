@@ -205,7 +205,8 @@
 				<span class="font-semibold">OurBusan.vibe</span>
 				<a href="/about" class="text-white/75 hover:text-white">How an event works</a>
 				<a href="/about#faq" class="text-white/75 hover:text-white">FAQ</a>
-				<a href="/sponsors" class="text-white/75 hover:text-white">Become a sponsor</a>
+				<a href="/sponsors" class="text-white/75 hover:text-white">Our sponsors</a>
+				<a href="/sponsors/become" class="text-white/75 hover:text-white">Become a sponsor</a>
 				<a href="/contact" class="text-white/75 hover:text-white">Contact</a>
 				<a href="https://ourbusan.life" class="text-white/75 hover:text-white">ourbusan.life</a>
 			</div>

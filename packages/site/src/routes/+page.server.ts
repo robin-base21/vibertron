@@ -8,6 +8,7 @@ import {
 	winnerOf
 } from '$lib/server/events';
 import { recentReviewPhotos, reviewTeasers } from '$lib/server/reviews';
+import { publicSponsors } from '$lib/server/sponsors';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {
@@ -38,6 +39,10 @@ export const load: PageServerLoad = async () => {
 					: null
 			}))
 		),
-		showcase: showcaseItems(past).slice(0, 6)
+		showcase: showcaseItems(past).slice(0, 6),
+		// The hero's "Supported by" row: sponsors of published events, the next event's first.
+		sponsors: publicSponsors()
+			.filter((s) => s.events.length)
+			.map(({ id, name, logo, logoTransparent }) => ({ id, name, logo, logoTransparent }))
 	};
 };

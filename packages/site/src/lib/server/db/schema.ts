@@ -172,6 +172,8 @@ export const sponsors = sqliteTable('sponsors', {
 	id: text('id').primaryKey(),
 	name: text('name').notNull(),
 	url: text('url'),
+	/** One public line about them ("Coworking space in Busan, our venue"). */
+	about: text('about'),
 	/** Where their event recap goes; never shown publicly. */
 	contactEmail: text('contact_email'),
 	/** PNG in SITE_DATA_DIR/sponsor-logos/; changes name when replaced. */

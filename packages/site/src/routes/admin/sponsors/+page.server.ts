@@ -23,6 +23,7 @@ export const load: PageServerLoad = () => {
 			id: s.id,
 			name: s.name,
 			url: s.url,
+			about: s.about,
 			contactEmail: s.contactEmail,
 			logo: logoUrl(s),
 			events: links.filter((l) => l.sponsorId === s.id).map(({ id, name }) => ({ id, name }))
@@ -37,6 +38,7 @@ export const actions: Actions = {
 		const parsed = SponsorFields.safeParse({
 			name: data.get('name') ?? '',
 			url: data.get('url') ?? '',
+			about: data.get('about') ?? '',
 			contactEmail: data.get('contactEmail') ?? ''
 		});
 		if (!parsed.success)
