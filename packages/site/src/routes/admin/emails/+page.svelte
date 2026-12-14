@@ -14,7 +14,8 @@
 		organiser: 'To organisers',
 		contact: 'Contact form',
 		recap: 'Sponsor recap',
-		nudge: 'Signup reminder'
+		nudge: 'Signup reminder',
+		daybefore: 'Day-before email'
 	};
 	const STATUS: Record<string, string> = {
 		sent: 'pill',

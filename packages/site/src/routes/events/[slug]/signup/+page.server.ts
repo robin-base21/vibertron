@@ -4,7 +4,9 @@ import { refundDeadline } from '$lib/refund';
 import { siteEnv } from '$lib/server/env';
 import { signupState } from '$lib/seats';
 import { validateAbout } from '$lib/signupForm';
-import { eventBySlug, spotsLeft } from '$lib/server/events';
+import { eventBySlug, spotsLeft, startOfToday } from '$lib/server/events';
+import { getsDayBefore } from '$lib/checkin';
+import { ticketOf } from '$lib/server/checkin';
 import {
 	PROOF_MAX_BYTES,
 	cancelSignup,
@@ -85,7 +87,14 @@ export const load: PageServerLoad = async ({ params, cookies, url }) => {
 
 	const steps = stepsFor(event, signup);
 	const now = new Date();
+	// The check-in ticket: anyone with a seat and nothing owed, until the event is over.
+	const over = !!results || (event.endsAt ?? event.startsAt ?? now) < startOfToday();
+	const ticket =
+		signup && !over && getsDayBefore(signup, event.depositAmount !== null)
+			? ticketOf(url.origin, signup)
+			: null;
 	return {
+		ticket,
 		event: {
 			slug: event.slug,
 			name: event.name,

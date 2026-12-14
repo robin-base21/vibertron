@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { and, asc, eq, max, ne } from 'drizzle-orm';
 import { canNudge, nudgeReason } from '$lib/nudge';
+import { dayBeforeAt, dayBeforeRecipients, sendDayBeforeAll } from '$lib/server/dayBefore';
 import { signupState } from '$lib/seats';
 import { db } from '$lib/server/db';
 import { emails, events, results, signups } from '$lib/server/db/schema';
@@ -111,10 +112,37 @@ export const load: PageServerLoad = async ({ params, url }) => {
 				/** What a reminder would ask them to finish (null: nothing). */
 				nudge: nudgeReason(s, hasDeposit),
 				nudgedAt: nudged.get(s.id) ?? null,
+				checkedInAt: s.checkedInAt,
 				/** Link the organiser can send so the person continues their signup (e.g. after leaving the waitlist). */
 				resumeUrl: signupLink(url.origin, event, s)
 			})),
 		mail: { configured: mailConfigured(), audience: audienceOf(event).length },
+		dayBefore: (() => {
+			const recipients = dayBeforeRecipients(event);
+			const sent = new Set(
+				d
+					.select({ id: emails.signupId })
+					.from(emails)
+					.where(
+						and(
+							eq(emails.eventId, event.id),
+							eq(emails.kind, 'daybefore'),
+							ne(emails.status, 'failed')
+						)
+					)
+					.all()
+					.map((r) => r.id)
+			);
+			return {
+				enabled: event.dayBeforeMail,
+				/** When the timer sends it (null: no start time). */
+				at: event.startsAt ? dayBeforeAt(event.startsAt) : null,
+				/** The event hasn't started: sending still makes sense. */
+				ahead: !!event.startsAt && event.startsAt > now,
+				recipients: recipients.length,
+				sent: recipients.filter((s) => sent.has(s.id)).length
+			};
+		})(),
 		/** Reminders for unfinished signups: while signup is open and the event is ahead. */
 		canNudge: canNudge(event, now),
 		ai: aiConfigured(),
@@ -234,6 +262,13 @@ export const actions: Actions = {
 			await Bun.sleep(600);
 		}
 		return { nudged };
+	},
+	/** The day-before email now, to everyone with a seat who hasn't had it. */
+	sendDayBefore: async ({ params, url }) => {
+		const event = loadEvent(params.id);
+		if (!event.startsAt || event.startsAt <= new Date())
+			return fail(400, { dayBeforeError: 'The event has already started' });
+		return { dayBeforeSent: await sendDayBeforeAll(url.origin, event) };
 	},
 	/** Email this event to the subscriber list. */
 	announce: async ({ params, url }) => {

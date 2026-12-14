@@ -40,6 +40,10 @@ export const events = sqliteTable('events', {
 	proofRequired: integer('proof_required', { mode: 'boolean' }).notNull().default(true),
 	/** Cancel at least this many days before the start to get the deposit back; null: no rule. */
 	refundDays: integer('refund_days'),
+	/** "What to bring", one item per line, for the day-before email. */
+	bring: text('bring'),
+	/** Send the day-before email (10:00 the day before) to everyone with a seat. */
+	dayBeforeMail: integer('day_before_mail', { mode: 'boolean' }).notNull().default(true),
 	/** Hours a seat stays held after step 1 without a finished signup (deposit proof). */
 	holdHours: integer('hold_hours').notNull().default(24),
 	/** The event the home page hero promotes (at most one; otherwise the next upcoming). */
@@ -98,10 +102,15 @@ export const signups = sqliteTable(
 		/** Marked by an admin, whatever the payment route (bank transfer, cash, ...). */
 		paid: integer('paid', { mode: 'boolean' }).notNull().default(false),
 		paidAt: integer('paid_at', { mode: 'timestamp_ms' }),
+		/** Shown as a QR in the day-before email and scanned at the door (not the resume token). */
+		checkinCode: text('checkin_code'),
+		/** Scanned (or ticked) in at the venue. */
+		checkedInAt: integer('checked_in_at', { mode: 'timestamp_ms' }),
 		createdAt: createdAt()
 	},
 	(t) => [
 		uniqueIndex('signups_event_email_idx').on(t.eventId, t.email),
+		uniqueIndex('signups_checkin_code_idx').on(t.checkinCode),
 		index('signups_event_idx').on(t.eventId)
 	]
 );

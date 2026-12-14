@@ -5,6 +5,7 @@
 	import FormBuilder from './FormBuilder.svelte';
 	import type { SignupForm } from '$lib/signupForm';
 	import { toLocalInput, TIME_ZONE } from '$lib/time';
+	import { bringFromForm } from '$lib/checkin';
 
 	interface Props {
 		event?: {
@@ -26,6 +27,8 @@
 			proofRequired: boolean;
 			holdHours: number;
 			refundDays?: number | null;
+			bring?: string | null;
+			dayBeforeMail?: boolean;
 			published: boolean;
 		};
 		action: string;
@@ -232,6 +235,43 @@
 				defaultValue={event?.venueUrl ?? ''}
 			/>
 			<span class={hint}>Optional. A Naver, Kakao or Google Maps link; the venue opens it.</span>
+		</label>
+	</div>
+
+	<!-- The day before -->
+	<div class={section}>
+		<h2 class={heading}>The day before</h2>
+		<label
+			class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border-2 border-ink px-4 py-3 text-sm font-medium sm:col-span-2"
+		>
+			<span>
+				Day-before email
+				<span class="block {hint}"
+					>At 10:00 the day before, everyone with a seat gets when and where, what to bring and a QR
+					code for check-in. People with an unpaid deposit are skipped.</span
+				>
+			</span>
+			<input
+				type="checkbox"
+				name="dayBeforeMail"
+				class="peer sr-only"
+				defaultChecked={event?.dayBeforeMail ?? true}
+			/>
+			{@render switchTrack()}
+		</label>
+		<label class="{field} sm:col-span-2">
+			What to bring
+			<textarea
+				class="field"
+				name="bring"
+				rows="3"
+				maxlength="1000"
+				defaultValue={event?.bring ?? bringFromForm(signupForm)}
+			></textarea>
+			<span class={hint}
+				>One item per line, listed in the day-before email. Started from the signup form’s “before
+				you come” items.</span
+			>
 		</label>
 	</div>
 

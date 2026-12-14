@@ -17,7 +17,8 @@ export type MailKind =
 	| 'organiser'
 	| 'contact'
 	| 'recap'
-	| 'nudge';
+	| 'nudge'
+	| 'daybefore';
 
 export interface Mail {
 	kind: MailKind;

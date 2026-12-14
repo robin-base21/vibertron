@@ -35,6 +35,12 @@ export interface Block {
 	/** Key/value detail rows. */
 	details?: [string, string, string?][];
 	button?: { label: string; href: string };
+	/** A small heading above the next block. */
+	h?: string;
+	/** A bulleted list (escaped here). */
+	list?: string[];
+	/** A centered QR picture (absolute URL) with its code printed under it. */
+	qr?: { src: string; code: string; alt: string };
 	/** A quiet text link in small print, so it doesn't compete with the button. */
 	link?: { before?: string; label: string; href: string; after?: string };
 	/** Small print. */
@@ -66,6 +72,12 @@ function layout(origin: string, heading: string, blocks: Block[], footer: string
 					.join('')}</table>`;
 			if (b.button)
 				return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 24px"><tr><td bgcolor="${BRAND}" style="background:${BRAND};border:2px solid ${INK};border-radius:999px"><a href="${esc(b.button.href)}" style="display:inline-block;padding:13px 26px;font-size:16px;font-weight:700;color:${INK};text-decoration:none">${esc(b.button.label)}</a></td></tr></table>`;
+			if (b.h)
+				return `<p style="margin:8px 0 8px;font-size:13px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${INK}">${esc(b.h)}</p>`;
+			if (b.list?.length)
+				return `<ul style="margin:0 0 20px;padding:0 0 0 20px;font-size:16px;line-height:1.6;color:${INK}">${b.list.map((li) => `<li>${esc(li)}</li>`).join('')}</ul>`;
+			if (b.qr)
+				return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;width:100%;border:2px solid ${INK};border-radius:16px"><tr><td align="center" style="padding:20px 12px 16px"><img src="${esc(b.qr.src)}" alt="${esc(b.qr.alt)}" width="200" height="200" style="display:block;width:200px;height:200px;border:0"><p style="margin:12px 0 0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:22px;font-weight:700;letter-spacing:0.12em;color:${INK}">${esc(b.qr.code)}</p></td></tr></table>`;
 			if (b.link)
 				return `<p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#666">${b.link.before ? `${esc(b.link.before)} ` : ''}<a href="${esc(b.link.href)}" style="color:${INK};text-decoration:underline">${esc(b.link.label)}</a>${b.link.after ? ` ${esc(b.link.after)}` : ''}</p>`;
 			if (b.small)
@@ -96,6 +108,9 @@ function plain(heading: string, blocks: Block[], footer: string): string {
 			lines.push('');
 		}
 		if (b.button) lines.push(`${b.button.label}: ${b.button.href}`, '');
+		if (b.h) lines.push(b.h.toUpperCase());
+		if (b.list?.length) lines.push(...b.list.map((li) => `- ${li}`), '');
+		if (b.qr) lines.push(`Check-in code: ${b.qr.code}`, '');
 		if (b.link)
 			lines.push(
 				[b.link.before, `${b.link.label}: ${b.link.href}`, b.link.after].filter(Boolean).join(' '),
@@ -207,6 +222,38 @@ export function nudgeMail(
 		...(o.reason === 'confirm'
 			? [{ small: 'Didn’t sign up? Ignore this email; nothing happens without the link.' }]
 			: [])
+	]);
+}
+
+/** The day before: when, where, what to bring and the check-in QR. */
+export function dayBeforeMail(
+	origin: string,
+	e: EventRow,
+	o: {
+		name: string;
+		ticketLink: string;
+		cancelLink: string;
+		qrSrc: string;
+		code: string;
+		bring: string[];
+	}
+): Rendered {
+	return render(origin, `See you tomorrow: ${e.name}`, `See you tomorrow, ${o.name}!`, [
+		{ p: `Here’s everything for ${e.name} tomorrow.` },
+		eventDetails(origin, e),
+		...(o.bring.length ? [{ h: 'What to bring' }, { list: o.bring }] : []),
+		{ h: 'Your check-in code' },
+		{ p: 'Show this at the door and we’ll check you in.' },
+		{ qr: { src: o.qrSrc, code: o.code, alt: `Check-in QR code ${o.code}` } },
+		{ button: { label: 'Show my ticket', href: o.ticketLink } },
+		{
+			link: {
+				before: 'Can’t make it after all?',
+				label: 'Cancel your signup',
+				href: o.cancelLink,
+				after: 'so someone on the waitlist gets your seat.'
+			}
+		}
 	]);
 }
 

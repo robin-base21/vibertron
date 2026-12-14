@@ -1,7 +1,18 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
-	import { Check, Copy, Download, Image, Send, Sparkles, Trash2, Upload } from '@lucide/svelte';
+	import {
+		Check,
+		Copy,
+		Download,
+		Eye,
+		Image,
+		ScanLine,
+		Send,
+		Sparkles,
+		Trash2,
+		Upload
+	} from '@lucide/svelte';
 	import EventSponsors from '$lib/components/EventSponsors.svelte';
 	import EventForm from '$lib/components/EventForm.svelte';
 	import ReviewEditor from '$lib/components/ReviewEditor.svelte';
@@ -35,6 +46,8 @@
 			.join(' · ')
 	);
 	let reminding = $state(false);
+	const dayBeforeLeft = $derived(data.dayBefore.recipients - data.dayBefore.sent);
+	let sendingDayBefore = $state(false);
 	const stamp = (d: Date) => `${formatDate(d)} ${formatTime(d)}`;
 	const STEP = ['', 'Contact only', 'Contact only', 'Answered questions', 'Waiting for deposit'];
 
@@ -273,6 +286,73 @@
 		{#if form?.nudgeError}
 			<p class="text-sm font-medium text-brand-deep" role="alert">{form.nudgeError}</p>
 		{/if}
+		{#if data.dayBefore.ahead || data.dayBefore.sent}
+			<div
+				class="flex flex-col gap-3 rounded-xl border-2 border-ink px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+			>
+				<p>
+					<strong>Day-before email</strong>
+					<span class="text-ink/70">
+						·
+						{#if !data.dayBefore.enabled}
+							Off for this event (switch it on in Details).
+						{:else if data.dayBefore.recipients && !dayBeforeLeft}
+							Sent to all {data.dayBefore.recipients}
+							{data.dayBefore.recipients === 1 ? 'attendee' : 'attendees'}.
+						{:else if data.dayBefore.at && data.dayBefore.at > new Date()}
+							Goes out {stamp(data.dayBefore.at)} to {dayBeforeLeft}
+							{dayBeforeLeft === 1 ? 'attendee' : 'attendees'} with a seat{data.dayBefore.sent
+								? ` (${data.dayBefore.sent} already have it)`
+								: ''}.
+						{:else}
+							{dayBeforeLeft}
+							{dayBeforeLeft === 1 ? 'attendee hasn’t' : 'attendees haven’t'} had it yet; it goes out
+							within a few minutes.
+						{/if}
+					</span>
+				</p>
+				<div class="flex shrink-0 items-center gap-3">
+					<a
+						class="inline-flex items-center gap-1 underline"
+						href="/admin/events/{data.event.id}/day-before"
+						target="_blank"
+						rel="noopener"><Eye size={14} /> Preview</a
+					>
+					{#if data.dayBefore.ahead && dayBeforeLeft > 0}
+						<form
+							method="POST"
+							action="?/sendDayBefore"
+							use:enhance={({ cancel }) => {
+								if (
+									!confirm(
+										`Send the day-before email now to ${dayBeforeLeft} ${dayBeforeLeft === 1 ? 'attendee' : 'attendees'}? Nobody gets it twice.`
+									)
+								)
+									return cancel();
+								sendingDayBefore = true;
+								return async ({ update }) => {
+									await update();
+									sendingDayBefore = false;
+								};
+							}}
+						>
+							<button class="btn-line gap-1.5 py-1.5 text-sm" disabled={sendingDayBefore}
+								><Send size={14} /> {sendingDayBefore ? 'Sending…' : 'Send now'}</button
+							>
+						</form>
+					{/if}
+				</div>
+			</div>
+		{/if}
+		{#if form?.dayBeforeSent !== undefined}
+			<p class="text-sm font-medium" role="status">
+				Day-before email sent to {form.dayBeforeSent}
+				{form.dayBeforeSent === 1 ? 'attendee' : 'attendees'}.
+			</p>
+		{/if}
+		{#if form?.dayBeforeError}
+			<p class="text-sm font-medium text-brand-deep" role="alert">{form.dayBeforeError}</p>
+		{/if}
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<h2 class="text-2xl font-semibold">
 				Signups
@@ -282,9 +362,14 @@
 						: ''} · {paid} paid</span
 				>
 			</h2>
-			<a class="btn-line py-2 text-sm" href="/admin/events/{data.event.id}/signups.csv"
-				>Export CSV</a
-			>
+			<div class="flex gap-2">
+				<a class="btn-ink gap-1.5 py-2 text-sm" href="/admin/events/{data.event.id}/checkin"
+					><ScanLine size={16} /> Check-in</a
+				>
+				<a class="btn-line py-2 text-sm" href="/admin/events/{data.event.id}/signups.csv"
+					>Export CSV</a
+				>
+			</div>
 		</div>
 		<div class="overflow-x-auto card">
 			<table class="w-full text-left text-sm">
@@ -333,6 +418,11 @@
 									{STATE_LABEL[s.state]}
 								</span>
 								{#if detail(s)}<span class="mt-1 block text-xs text-ink/60">{detail(s)}</span>{/if}
+								{#if s.checkedInAt}
+									<span class="mt-1 inline-flex items-center gap-1 text-xs font-semibold"
+										><Check size={12} /> Checked in {formatTime(s.checkedInAt)}</span
+									>
+								{/if}
 								{#if s.nudgedAt}
 									<span class="mt-1 block text-xs text-ink/60">Reminded {stamp(s.nudgedAt)}</span>
 								{:else if data.canNudge && s.nudge}

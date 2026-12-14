@@ -59,6 +59,14 @@ export const siteEnv = {
 			(this.aiProvider === 'ppq' ? 'nano-banana-pro' : 'google/gemini-3-pro-image')
 		);
 	},
+	/** The site's public origin (ORIGIN), for links in emails sent without a request; '' if unset. */
+	get origin() {
+		try {
+			return new URL(env.ORIGIN ?? '').origin;
+		} catch {
+			return '';
+		}
+	},
 	/** The public site address printed on flyers (ORIGIN in production; never localhost). */
 	get publicHost() {
 		try {

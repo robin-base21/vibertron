@@ -47,6 +47,13 @@ const EventFields = z.object({
 			'Refund days: a number from 0 to 60'
 		)
 		.transform((v) => (v === '' ? null : Number(v))),
+	/** Kept as typed: '' means "nothing to bring", unlike null ("not set yet": prefilled). */
+	bring: z
+		.string()
+		.max(1000, 'What to bring: keep it under 1000 characters')
+		.transform((v) => v.trim())
+		.optional(),
+	dayBeforeMail: z.literal('on').optional(),
 	form: z.string()
 });
 
@@ -78,6 +85,8 @@ function toRow(f: z.infer<typeof EventFields>, exceptId?: string) {
 		proofRequired: !!f.proofRequired,
 		holdHours: f.holdHours,
 		refundDays: f.refundDays,
+		bring: f.bring ?? null,
+		dayBeforeMail: !!f.dayBeforeMail,
 		form: f.form
 	};
 }

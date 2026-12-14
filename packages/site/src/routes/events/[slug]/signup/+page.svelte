@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TicketCard from '$lib/components/TicketCard.svelte';
 	import { enhance } from '$app/forms';
 	import { Calendar, Check, Copy, MailCheck, Upload } from '@lucide/svelte';
 	import { OTHER_PREFIX } from '$lib/signupForm';
@@ -533,6 +534,18 @@
 					<button class="underline">Not {signup.name}? Sign up someone else</button>
 				</form>
 			</div>
+		{/if}
+
+		{#if signup && data.ticket}
+			<TicketCard
+				id="ticket"
+				name={signup.name}
+				eventName={data.event.name}
+				startsAt={data.event.startsAt}
+				venue={data.event.venue}
+				code={data.ticket.code}
+				svg={data.ticket.svg}
+			/>
 		{/if}
 
 		{#if signup}
