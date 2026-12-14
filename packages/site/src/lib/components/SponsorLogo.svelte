@@ -18,7 +18,7 @@
 		>{sponsor.name}</span
 	>
 {:else if tone === 'ink' && !sponsor.logoTransparent}
-	<span class="inline-flex rounded-lg border-2 border-ink bg-white px-2 py-1">
+	<span class="inline-flex shrink-0 rounded-lg border-2 border-ink bg-white px-1.5 py-0.5">
 		<img src={sponsor.logo} {alt} class={['object-contain', cls]} />
 	</span>
 {:else}

@@ -65,20 +65,27 @@
 		{#if shownSponsors.length}
 			<a
 				href="/sponsors"
-				class="group flex flex-col gap-3 border-t-2 border-dashed border-ink/35 pt-5 sm:flex-row sm:items-center sm:gap-6 lg:col-span-2"
+				class="group grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-3 border-t-2 border-dashed border-ink/35 pt-4 sm:flex sm:pt-5 lg:col-span-2"
 				aria-label="Supported by {data.sponsors.map((s) => s.name).join(', ')}. See our sponsors"
 			>
 				<span class="shrink-0 text-xs font-bold tracking-[0.18em] uppercase">Supported by</span>
-				<span class="flex flex-wrap items-center gap-x-7 gap-y-3">
+				<span
+					class="col-span-2 row-start-2 flex flex-wrap items-center gap-x-5 gap-y-2.5 sm:order-2 sm:gap-x-7 sm:gap-y-3"
+				>
 					{#each shownSponsors as s (s.id)}
-						<SponsorLogo sponsor={s} tone="ink" decorative class="h-6 max-w-32 text-2xl sm:h-7" />
+						<SponsorLogo
+							sponsor={s}
+							tone="ink"
+							decorative
+							class="h-5 max-w-28 shrink-0 text-lg sm:h-7 sm:max-w-32 sm:text-2xl"
+						/>
 					{/each}
 					{#if moreSponsors > 0}
-						<span class="text-sm font-semibold">+{moreSponsors} more</span>
+						<span class="shrink-0 text-sm font-semibold">+{moreSponsors} more</span>
 					{/if}
 				</span>
 				<span
-					class="shrink-0 text-sm font-semibold underline decoration-2 underline-offset-4 transition-transform group-hover:translate-x-0.5 sm:ml-auto"
+					class="shrink-0 justify-self-end text-sm font-semibold underline decoration-2 underline-offset-4 transition-transform group-hover:translate-x-0.5 sm:order-3 sm:ml-auto"
 					>See our sponsors →</span
 				>
 			</a>
