@@ -16,7 +16,8 @@ export type MailKind =
 	| 'cancelled'
 	| 'organiser'
 	| 'contact'
-	| 'recap';
+	| 'recap'
+	| 'nudge';
 
 export interface Mail {
 	kind: MailKind;

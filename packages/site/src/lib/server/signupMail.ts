@@ -1,4 +1,5 @@
-import { CONFIRM_WINDOW_MS } from '$lib/seats';
+import { nudgeReason } from '$lib/nudge';
+import { CONFIRM_WINDOW_MS, signupState } from '$lib/seats';
 import { alreadySent, sendMail } from './mail';
 import {
 	cancelledMail,
@@ -7,6 +8,7 @@ import {
 	doneMail,
 	paidMail,
 	promotedMail,
+	nudgeMail,
 	resumeMail,
 	type Refund,
 	type Rendered
@@ -46,6 +48,39 @@ export async function sendConfirm(origin: string, e: EventRow, s: SignupRow): Pr
 			link: signupLink(origin, e, s),
 			holdUntil: s.waitlist ? null : (s.holdUntil ?? new Date(Date.now() + CONFIRM_WINDOW_MS)),
 			waitlist: s.waitlist
+		})
+	);
+}
+
+/**
+ * The reminder for an unfinished signup: at most one per person and event. Returns false when there
+ * is nothing to remind them about, they already had one, or the send failed.
+ */
+export async function sendNudge(origin: string, e: EventRow, s: SignupRow): Promise<boolean> {
+	const hasDeposit = e.depositAmount !== null;
+	const reason = nudgeReason(s, hasDeposit);
+	if (!reason || alreadySent(s.id, 'nudge')) return false;
+	const now = new Date();
+	const link = signupLink(origin, e, s);
+	return send(
+		'nudge',
+		e,
+		s,
+		nudgeMail(origin, e, {
+			name: s.name,
+			link,
+			// The signup page's cancel form: cancelling still takes a click there, so a mail scanner
+			// opening links can't cancel anyone.
+			cancelLink: `${link}#cancel`,
+			reason,
+			hasDeposit,
+			seat:
+				signupState(s, now) === 'expired'
+					? 'released'
+					: s.holdUntil && s.holdUntil > now && !s.seatedAt
+						? 'held'
+						: 'saved',
+			holdUntil: s.holdUntil
 		})
 	);
 }

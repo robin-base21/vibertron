@@ -6,6 +6,7 @@
 	import EventForm from '$lib/components/EventForm.svelte';
 	import ReviewEditor from '$lib/components/ReviewEditor.svelte';
 	import { formatDate, formatTime } from '$lib/format';
+	import { NUDGE_LABEL, type NudgeReason } from '$lib/nudge';
 	import { STATE_LABEL, type SignupState } from '$lib/seats';
 	import { answerText } from '$lib/signupForm';
 
@@ -22,6 +23,18 @@
 		).length
 	);
 	const paid = $derived(data.signups.filter((s) => s.paid).length);
+	/** Unfinished signups that haven't had their one reminder yet. */
+	const remindable = $derived(
+		data.canNudge ? data.signups.filter((s) => s.nudge && !s.nudgedAt) : []
+	);
+	const remindBreakdown = $derived(
+		(['confirm', 'steps', 'deposit'] as NudgeReason[])
+			.map((r) => [remindable.filter((s) => s.nudge === r).length, NUDGE_LABEL[r]] as const)
+			.filter(([n]) => n)
+			.map(([n, label]) => `${n} ${label}`)
+			.join(' · ')
+	);
+	let reminding = $state(false);
 	const stamp = (d: Date) => `${formatDate(d)} ${formatTime(d)}`;
 	const STEP = ['', 'Contact only', 'Contact only', 'Answered questions', 'Waiting for deposit'];
 
@@ -216,6 +229,50 @@
 				{/each}
 			</ul>
 		{/if}
+		{#if remindable.length}
+			<form
+				method="POST"
+				action="?/nudgeAll"
+				class="flex flex-col gap-3 rounded-xl border-2 border-ink bg-cream px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+				use:enhance={({ cancel }) => {
+					const n = remindable.length;
+					if (
+						!confirm(
+							`Email a reminder to ${n} ${n === 1 ? 'person' : 'people'} with an unfinished signup? Everyone gets at most one.`
+						)
+					)
+						return cancel();
+					reminding = true;
+					return async ({ update }) => {
+						await update();
+						reminding = false;
+					};
+				}}
+			>
+				<p>
+					<strong
+						>{remindable.length} unfinished {remindable.length === 1 ? 'signup' : 'signups'}</strong
+					>
+					<span class="text-ink/70">· {remindBreakdown}</span>
+				</p>
+				<button class="btn-ink shrink-0 gap-1.5 py-2 text-sm" disabled={reminding}
+					><Send size={14} />
+					{reminding
+						? 'Sending…'
+						: `Remind ${remindable.length === 1 ? 'them' : `all ${remindable.length}`}`}</button
+				>
+			</form>
+		{/if}
+		{#if form?.nudged !== undefined}
+			<p class="text-sm font-medium" role="status">
+				{form.nudged
+					? `Sent ${form.nudged} ${form.nudged === 1 ? 'reminder' : 'reminders'}.`
+					: 'No reminders to send.'}
+			</p>
+		{/if}
+		{#if form?.nudgeError}
+			<p class="text-sm font-medium text-brand-deep" role="alert">{form.nudgeError}</p>
+		{/if}
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<h2 class="text-2xl font-semibold">
 				Signups
@@ -276,6 +333,18 @@
 									{STATE_LABEL[s.state]}
 								</span>
 								{#if detail(s)}<span class="mt-1 block text-xs text-ink/60">{detail(s)}</span>{/if}
+								{#if s.nudgedAt}
+									<span class="mt-1 block text-xs text-ink/60">Reminded {stamp(s.nudgedAt)}</span>
+								{:else if data.canNudge && s.nudge}
+									<form method="POST" action="?/nudge" use:enhance class="mt-1">
+										<input type="hidden" name="id" value={s.id} />
+										<button
+											class="text-xs underline"
+											title="Email them a reminder to finish (each person gets one)"
+											>Send reminder</button
+										>
+									</form>
+								{/if}
 								{#if s.state === 'cancelled'}
 									{#if s.paid || s.hasProof}
 										<span class="mt-1 block text-xs text-ink/60"

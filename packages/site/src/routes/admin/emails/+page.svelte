@@ -13,7 +13,8 @@
 		cancelled: 'Cancelled',
 		organiser: 'To organisers',
 		contact: 'Contact form',
-		recap: 'Sponsor recap'
+		recap: 'Sponsor recap',
+		nudge: 'Signup reminder'
 	};
 	const STATUS: Record<string, string> = {
 		sent: 'pill',

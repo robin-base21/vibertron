@@ -537,9 +537,10 @@
 
 		{#if signup}
 			<form
+				id="cancel"
 				method="POST"
 				action="?/cancel"
-				class="border-t-2 border-dashed border-ink pt-4 text-sm"
+				class="scroll-mt-28 border-t-2 border-dashed border-ink pt-4 text-sm target:rounded-xl target:border-2 target:border-solid target:bg-blush target:p-4"
 				use:enhance={({ cancel }) => {
 					if (!confirm(cancelQuestion())) return cancel();
 					return submit();

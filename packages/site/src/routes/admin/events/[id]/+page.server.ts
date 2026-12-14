@@ -1,8 +1,9 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, max, ne } from 'drizzle-orm';
+import { canNudge, nudgeReason } from '$lib/nudge';
 import { signupState } from '$lib/seats';
 import { db } from '$lib/server/db';
-import { events, results, signups } from '$lib/server/db/schema';
+import { emails, events, results, signups } from '$lib/server/db/schema';
 import { parseEventForm } from '$lib/server/eventForm';
 import { deleteEvent, eventBySlug } from '$lib/server/events';
 import {
@@ -31,7 +32,13 @@ import {
 	type FlyerAspect,
 	type FlyerSource
 } from '$lib/server/flyers';
-import { sendDoneIfReady, sendPaid, sendPromoted, signupLink } from '$lib/server/signupMail';
+import {
+	sendDoneIfReady,
+	sendNudge,
+	sendPaid,
+	sendPromoted,
+	signupLink
+} from '$lib/server/signupMail';
 import { confirmEmail, formOf, parseAnswers, promote } from '$lib/server/signups';
 import {
 	PRIZE_PLACES,
@@ -59,6 +66,19 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		d.select({ at: results.publishedAt }).from(results).where(eq(results.eventId, event.id)).get()
 			?.at ?? null;
 	const review = reviewOf(event.id);
+	const hasDeposit = event.depositAmount !== null;
+	/** When each signup got its (one) reminder. */
+	const nudged = new Map(
+		d
+			.select({ id: emails.signupId, at: max(emails.createdAt) })
+			.from(emails)
+			.where(
+				and(eq(emails.eventId, event.id), eq(emails.kind, 'nudge'), ne(emails.status, 'failed'))
+			)
+			.groupBy(emails.signupId)
+			.all()
+			.map((r) => [r.id, r.at])
+	);
 	return {
 		event,
 		signupForm: formOf(event),
@@ -88,10 +108,15 @@ export const load: PageServerLoad = async ({ params, url }) => {
 				proofAt: s.proofAt,
 				state: signupState(s, now),
 				answers: parseAnswers(s),
+				/** What a reminder would ask them to finish (null: nothing). */
+				nudge: nudgeReason(s, hasDeposit),
+				nudgedAt: nudged.get(s.id) ?? null,
 				/** Link the organiser can send so the person continues their signup (e.g. after leaving the waitlist). */
 				resumeUrl: signupLink(url.origin, event, s)
 			})),
 		mail: { configured: mailConfigured(), audience: audienceOf(event).length },
+		/** Reminders for unfinished signups: while signup is open and the event is ahead. */
+		canNudge: canNudge(event, now),
 		ai: aiConfigured(),
 		flyers: flyersOf(event.id).map((f) => ({
 			id: f.id,
@@ -181,6 +206,34 @@ export const actions: Actions = {
 		if (!row) return fail(404, { error: 'Signup not found' });
 		await sendDoneIfReady(url.origin, event, confirmEmail(event, row));
 		return {};
+	},
+	/** One reminder to one unfinished signup. */
+	nudge: async ({ request, params, url }) => {
+		const event = loadEvent(params.id);
+		if (!canNudge(event, new Date()))
+			return fail(400, { nudgeError: 'Reminders are for open signups of upcoming events' });
+		const row = await signupOf(request, event.id);
+		if (!row) return fail(404, { nudgeError: 'Signup not found' });
+		if (!(await sendNudge(url.origin, event, row)))
+			return fail(400, {
+				nudgeError: `No reminder sent to ${row.name}: they already had one, or the email failed (see Emails)`
+			});
+		return { nudged: 1 };
+	},
+	/** A reminder to every unfinished signup that hasn't had one. */
+	nudgeAll: async ({ params, url }) => {
+		const event = loadEvent(params.id);
+		if (!canNudge(event, new Date()))
+			return fail(400, { nudgeError: 'Reminders are for open signups of upcoming events' });
+		const rows = db().select().from(signups).where(eq(signups.eventId, event.id)).all();
+		let nudged = 0;
+		for (const row of rows) {
+			if (!(await sendNudge(url.origin, event, row))) continue;
+			nudged++;
+			// Resend allows a couple of requests per second.
+			await Bun.sleep(600);
+		}
+		return { nudged };
 	},
 	/** Email this event to the subscriber list. */
 	announce: async ({ params, url }) => {

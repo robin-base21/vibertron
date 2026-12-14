@@ -35,6 +35,8 @@ export interface Block {
 	/** Key/value detail rows. */
 	details?: [string, string, string?][];
 	button?: { label: string; href: string };
+	/** A quiet text link in small print, so it doesn't compete with the button. */
+	link?: { before?: string; label: string; href: string; after?: string };
 	/** Small print. */
 	small?: string;
 }
@@ -64,6 +66,8 @@ function layout(origin: string, heading: string, blocks: Block[], footer: string
 					.join('')}</table>`;
 			if (b.button)
 				return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 24px"><tr><td bgcolor="${BRAND}" style="background:${BRAND};border:2px solid ${INK};border-radius:999px"><a href="${esc(b.button.href)}" style="display:inline-block;padding:13px 26px;font-size:16px;font-weight:700;color:${INK};text-decoration:none">${esc(b.button.label)}</a></td></tr></table>`;
+			if (b.link)
+				return `<p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#666">${b.link.before ? `${esc(b.link.before)} ` : ''}<a href="${esc(b.link.href)}" style="color:${INK};text-decoration:underline">${esc(b.link.label)}</a>${b.link.after ? ` ${esc(b.link.after)}` : ''}</p>`;
 			if (b.small)
 				return `<p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#666">${esc(b.small)}</p>`;
 			return '';
@@ -92,6 +96,11 @@ function plain(heading: string, blocks: Block[], footer: string): string {
 			lines.push('');
 		}
 		if (b.button) lines.push(`${b.button.label}: ${b.button.href}`, '');
+		if (b.link)
+			lines.push(
+				[b.link.before, `${b.link.label}: ${b.link.href}`, b.link.after].filter(Boolean).join(' '),
+				''
+			);
 		if (b.small) lines.push(b.small, '');
 	}
 	lines.push('--', footer.replace(/<[^>]+>/g, ''));
@@ -144,6 +153,60 @@ export function confirmMail(
 				'The button also opens your signup on any device, so you can finish the remaining questions there.'
 		},
 		{ small: "Didn't sign up? Ignore this email and the seat is released." }
+	]);
+}
+
+/**
+ * The one reminder an unfinished signup can get (sent by an admin). `seat`: the seat is saved for
+ * good, held until `holdUntil`, or was released when the hold ran out.
+ */
+export function nudgeMail(
+	origin: string,
+	e: EventRow,
+	o: {
+		name: string;
+		link: string;
+		cancelLink: string;
+		reason: 'confirm' | 'steps' | 'deposit';
+		hasDeposit: boolean;
+		seat: 'saved' | 'held' | 'released';
+		holdUntil: Date | null;
+	}
+): Rendered {
+	const lead =
+		o.reason === 'confirm'
+			? `You started signing up for ${e.name}, but your email isn’t confirmed yet. Tap the button to confirm it and finish your signup.`
+			: o.reason === 'deposit'
+				? `You’re one step away from ${e.name}: just the deposit is left.`
+				: o.hasDeposit
+					? `You started signing up for ${e.name}. A couple of steps are left, including the deposit.`
+					: `You started signing up for ${e.name}. A couple of questions are left; it takes about a minute.`;
+	const seat =
+		o.seat === 'held' && o.holdUntil
+			? `We hold your seat until ${at(o.holdUntil)}.`
+			: o.seat === 'released'
+				? 'Your held seat was released, but you can still get one while seats are left.'
+				: 'Your seat is saved.';
+	return render(origin, `You’re almost in: ${e.name}`, `Hi ${o.name}, you’re almost in`, [
+		{ p: `${lead} ${seat}` },
+		{
+			button: {
+				label: o.reason === 'confirm' ? 'Confirm and finish' : 'Finish my signup',
+				href: o.link
+			}
+		},
+		eventDetails(origin, e),
+		{
+			link: {
+				before: 'Can’t make it after all?',
+				label: 'Cancel your signup',
+				href: o.cancelLink,
+				after: 'so someone else gets the seat.'
+			}
+		},
+		...(o.reason === 'confirm'
+			? [{ small: 'Didn’t sign up? Ignore this email; nothing happens without the link.' }]
+			: [])
 	]);
 }
 
