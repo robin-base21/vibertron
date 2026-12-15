@@ -1,7 +1,8 @@
 <script lang="ts">
 	import TicketCard from '$lib/components/TicketCard.svelte';
 	import { enhance } from '$app/forms';
-	import { Calendar, Check, Copy, MailCheck, Upload } from '@lucide/svelte';
+	import { replaceState } from '$app/navigation';
+	import { Calendar, Check, Copy, MailCheck, QrCode, Upload, X } from '@lucide/svelte';
 	import { OTHER_PREFIX } from '$lib/signupForm';
 	import Venue from '$lib/components/Venue.svelte';
 	import LinkedText from '$lib/components/LinkedText.svelte';
@@ -23,6 +24,13 @@
 	} as const;
 	const stepIndex = $derived(data.steps.indexOf(data.step as (typeof data.steps)[number]));
 	let busy = $state(false);
+
+	let ticketDialog: HTMLDialogElement | undefined = $state();
+	const showTicket = () => ticketDialog?.showModal();
+	// The day-before email links to #ticket: open it straight away.
+	$effect(() => {
+		if (data.ticket && location.hash === '#ticket') showTicket();
+	});
 
 	/** Submit through enhance, keeping inputs and following redirects. */
 	const submit = () => {
@@ -513,9 +521,16 @@
 							{/each}
 						</ul>
 					{/if}
-					<a class="btn-ink self-start" href="/events/{event.slug}/calendar.ics"
-						><Calendar size={16} /> Add to calendar</a
-					>
+					<div class="flex flex-wrap gap-3">
+						{#if data.ticket}
+							<button type="button" class="btn-brand" onclick={showTicket}
+								><QrCode size={16} /> Show my ticket</button
+							>
+						{/if}
+						<a class={data.ticket ? 'btn-line' : 'btn-ink'} href="/events/{event.slug}/calendar.ics"
+							><Calendar size={16} /> Add to calendar</a
+						>
+					</div>
 				{/if}
 			</div>
 			{#if signup.emailConfirmed}
@@ -537,15 +552,34 @@
 		{/if}
 
 		{#if signup && data.ticket}
-			<TicketCard
-				id="ticket"
-				name={signup.name}
-				eventName={data.event.name}
-				startsAt={data.event.startsAt}
-				venue={data.event.venue}
-				code={data.ticket.code}
-				svg={data.ticket.svg}
-			/>
+			<dialog
+				bind:this={ticketDialog}
+				aria-label="Your ticket"
+				class="m-auto w-[min(26rem,calc(100%-2rem))] overflow-visible bg-transparent backdrop:bg-ink/80"
+				onclick={(e) => {
+					// A tap on the dark backdrop closes it.
+					if (e.target === e.currentTarget) ticketDialog?.close();
+				}}
+				onclose={() => {
+					if (location.hash === '#ticket') replaceState(location.pathname + location.search, {});
+				}}
+			>
+				<div class="relative">
+					<TicketCard
+						name={signup.name}
+						eventName={data.event.name}
+						startsAt={data.event.startsAt}
+						venue={data.event.venue}
+						code={data.ticket.code}
+						svg={data.ticket.svg}
+					/>
+					<form method="dialog" class="absolute top-3 right-3">
+						<button class="rounded-full p-2 hover:bg-cream" aria-label="Close"
+							><X size={20} /></button
+						>
+					</form>
+				</div>
+			</dialog>
 		{/if}
 
 		{#if signup}
