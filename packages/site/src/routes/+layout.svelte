@@ -22,7 +22,8 @@
 	const active = (href: string) => page.url.pathname.startsWith(href);
 
 	const adminNav = [
-		{ href: '/admin', label: 'Events' },
+		{ href: '/admin', label: 'Overview' },
+		{ href: '/admin/events', label: 'Events' },
 		{ href: '/admin/events/new', label: 'New event' },
 		{ href: '/admin/showcase', label: 'Showcase' },
 		{ href: '/admin/subscribers', label: 'Subscribers' },
@@ -33,10 +34,8 @@
 	/** "Events" covers the events list and event pages, not the other admin pages. */
 	const adminActive = (href: string) => {
 		const path = page.url.pathname;
-		if (href === '/admin')
-			return (
-				path === '/admin' || (path.startsWith('/admin/events/') && path !== '/admin/events/new')
-			);
+		if (href === '/admin') return path === '/admin';
+		if (href === '/admin/events' && path === '/admin/events/new') return false;
 		return path.startsWith(href);
 	};
 

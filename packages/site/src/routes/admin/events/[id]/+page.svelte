@@ -186,7 +186,8 @@
 <section class="shell flex flex-col gap-8 pt-12">
 	<div class="flex flex-wrap items-end justify-between gap-4">
 		<div class="flex flex-col items-start gap-2">
-			<a href="/admin" class="text-sm underline decoration-brand underline-offset-2">← All events</a
+			<a href="/admin/events" class="text-sm underline decoration-brand underline-offset-2"
+				>← All events</a
 			>
 			<h1 class="text-4xl font-semibold tracking-tight">{data.event.name}</h1>
 			<p class="text-sm text-ink/65">

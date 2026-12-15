@@ -35,7 +35,9 @@
 <svelte:head><title>New event · Admin</title></svelte:head>
 
 <section class="shell flex flex-col gap-6 pt-12">
-	<a href="/admin" class="text-sm underline decoration-brand underline-offset-2">← All events</a>
+	<a href="/admin/events" class="text-sm underline decoration-brand underline-offset-2"
+		>← All events</a
+	>
 	<h1 class="text-4xl font-semibold tracking-tight">New event</h1>
 	<label class="flex max-w-md flex-col gap-1 text-sm font-medium">
 		Signup form and deposit: start from

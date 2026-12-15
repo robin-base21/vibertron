@@ -1,22 +1,9 @@
 <script lang="ts">
+	import { MAIL_LABEL } from '$lib/mailLabels';
 	import { formatDate, formatTime } from '$lib/format';
 
 	let { data } = $props();
 
-	const KIND: Record<string, string> = {
-		confirm: 'Confirm email',
-		resume: 'Signup link',
-		done: 'You’re in',
-		promoted: 'Seat opened',
-		paid: 'Payment received',
-		announce: 'Announcement',
-		cancelled: 'Cancelled',
-		organiser: 'To organisers',
-		contact: 'Contact form',
-		recap: 'Sponsor recap',
-		nudge: 'Signup reminder',
-		daybefore: 'Day-before email'
-	};
 	const STATUS: Record<string, string> = {
 		sent: 'pill',
 		logged: 'tag',
@@ -66,7 +53,7 @@
 								onclick={() => (open = open === m.id ? null : m.id)}>{m.subject}</button
 							>
 							<span class="block text-xs text-ink/60"
-								>{KIND[m.kind] ?? m.kind}{m.eventName ? ` · ${m.eventName}` : ''}</span
+								>{MAIL_LABEL[m.kind] ?? m.kind}{m.eventName ? ` · ${m.eventName}` : ''}</span
 							>
 							{#if m.error}<span class="block text-xs text-brand-deep">{m.error}</span>{/if}
 							{#if open === m.id}

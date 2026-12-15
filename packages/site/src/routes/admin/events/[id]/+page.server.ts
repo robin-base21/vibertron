@@ -33,14 +33,9 @@ import {
 	type FlyerAspect,
 	type FlyerSource
 } from '$lib/server/flyers';
-import {
-	sendDoneIfReady,
-	sendNudge,
-	sendPaid,
-	sendPromoted,
-	signupLink
-} from '$lib/server/signupMail';
-import { confirmEmail, formOf, parseAnswers, promote } from '$lib/server/signups';
+import { sendDoneIfReady, sendNudge, sendPromoted, signupLink } from '$lib/server/signupMail';
+import { nudgeMany, setPaid, setRefunded } from '$lib/server/signupAdmin';
+import { confirmEmail, eventSignups, formOf, parseAnswers, promote } from '$lib/server/signups';
 import {
 	PRIZE_PLACES,
 	allSponsors,
@@ -193,13 +188,7 @@ export const actions: Actions = {
 		const event = loadEvent(params.id);
 		const row = await signupOf(request, params.id);
 		if (!row) return fail(404, { error: 'Signup not found' });
-		const paid = !row.paid;
-		db()
-			.update(signups)
-			.set({ paid, paidAt: paid ? new Date() : null })
-			.where(eq(signups.id, row.id))
-			.run();
-		if (paid) await sendPaid(url.origin, event, row);
+		await setPaid(url.origin, event, row, !row.paid);
 		return {};
 	},
 	/** Off the waitlist: with a deposit due they get a fresh hold and need to finish step 4. */
@@ -220,11 +209,7 @@ export const actions: Actions = {
 	refunded: async ({ request, params }) => {
 		const row = await signupOf(request, params.id);
 		if (!row?.cancelledAt) return fail(404, { error: 'Signup not found' });
-		db()
-			.update(signups)
-			.set({ refundedAt: row.refundedAt ? null : new Date() })
-			.where(eq(signups.id, row.id))
-			.run();
+		setRefunded(row, !row.refundedAt);
 		return {};
 	},
 	/** Vouch for the address by hand (e.g. confirmed over KakaoTalk). */
@@ -253,14 +238,7 @@ export const actions: Actions = {
 		const event = loadEvent(params.id);
 		if (!canNudge(event, new Date()))
 			return fail(400, { nudgeError: 'Reminders are for open signups of upcoming events' });
-		const rows = db().select().from(signups).where(eq(signups.eventId, event.id)).all();
-		let nudged = 0;
-		for (const row of rows) {
-			if (!(await sendNudge(url.origin, event, row))) continue;
-			nudged++;
-			// Resend allows a couple of requests per second.
-			await Bun.sleep(600);
-		}
+		const nudged = await nudgeMany(url.origin, event, eventSignups(event.id));
 		return { nudged };
 	},
 	/** The day-before email now, to everyone with a seat who hasn't had it. */
@@ -444,6 +422,6 @@ export const actions: Actions = {
 	},
 	delete: async ({ params }) => {
 		await deleteEvent(params.id);
-		redirect(303, '/admin');
+		redirect(303, '/admin/events');
 	}
 };
