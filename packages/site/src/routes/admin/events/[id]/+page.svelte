@@ -13,6 +13,7 @@
 		Trash2,
 		Upload
 	} from '@lucide/svelte';
+	import EventInvites from '$lib/components/EventInvites.svelte';
 	import EventSponsors from '$lib/components/EventSponsors.svelte';
 	import EventForm from '$lib/components/EventForm.svelte';
 	import ReviewEditor from '$lib/components/ReviewEditor.svelte';
@@ -579,7 +580,7 @@
 			<p class="max-w-xl text-sm text-ink/75">
 				Send this event to the <strong>{data.mail.audience}</strong>
 				{data.mail.audience === 1 ? 'person' : 'people'} on the “stay in the loop” list who haven’t signed
-				up for it yet. Each email has an unsubscribe link.
+				up for it or been invited from a list yet. Each email has an unsubscribe link.
 				{#if data.event.announcedAt}<br /><span class="text-ink/60"
 						>Last sent {stamp(data.event.announcedAt)}.</span
 					>{/if}
@@ -612,6 +613,7 @@
 					? `; ${form.announced.failed} failed, see Emails`
 					: ''}.
 			</p>{/if}
+		<EventInvites eventId={data.event.id} {...data.invites} />
 	</div>
 
 	<!-- Sponsors -->

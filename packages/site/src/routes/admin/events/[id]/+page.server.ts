@@ -1,5 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { and, asc, eq, max, ne } from 'drizzle-orm';
+import { z } from 'zod';
 import { canNudge, nudgeReason } from '$lib/nudge';
 import { dayBeforeAt, dayBeforeRecipients, sendDayBeforeAll } from '$lib/server/dayBefore';
 import { signupState } from '$lib/seats';
@@ -16,6 +17,14 @@ import {
 	saveReview
 } from '$lib/server/reviews';
 import { announce, audienceOf } from '$lib/server/announce';
+import { INVITE_NOTE_MAX } from '$lib/contacts';
+import {
+	canInvite,
+	inviteResults,
+	listsForEvent,
+	sendInvites,
+	sendInviteTest
+} from '$lib/server/contacts';
 import { mailConfigured } from '$lib/server/mail';
 import { siteEnv } from '$lib/server/env';
 import { AiError, aiConfigured } from '$lib/server/ai';
@@ -114,6 +123,12 @@ export const load: PageServerLoad = async ({ params, url }) => {
 				/** Link the organiser can send so the person continues their signup (e.g. after leaving the waitlist). */
 				resumeUrl: signupLink(url.origin, event, s)
 			})),
+		invites: {
+			lists: listsForEvent(event.id),
+			open: canInvite(event, now),
+			...inviteResults(event.id),
+			testTo: siteEnv.adminEmail
+		},
 		mail: { configured: mailConfigured(), audience: audienceOf(event).length },
 		dayBefore: (() => {
 			const recipients = dayBeforeRecipients(event);
@@ -256,6 +271,30 @@ export const actions: Actions = {
 		const event = loadEvent(params.id);
 		if (!event.published) return fail(400, { error: 'Publish the event before announcing it' });
 		return { announced: await announce(url.origin, event) };
+	},
+	/** Invite the people on uploaded lists, or send the organiser a test copy (intent "test"). */
+	invite: async ({ request, params, url }) => {
+		const event = loadEvent(params.id);
+		const data = await request.formData();
+		const lists = data.getAll('list').map(String);
+		const note = String(data.get('note') ?? '').trim();
+		if (!lists.length) return fail(400, { inviteError: 'Pick a list' });
+		if (note.length > INVITE_NOTE_MAX)
+			return fail(400, { inviteError: `Keep the text under ${INVITE_NOTE_MAX} characters` });
+		if (data.get('intent') === 'test') {
+			const to = z.email().safeParse(String(data.get('testTo') ?? '').trim());
+			if (!to.success) return fail(400, { inviteError: 'Check the address for the test' });
+			if (!(await sendInviteTest(url.origin, event, lists[0]!, note, to.data)))
+				return fail(400, { inviteError: 'The test email could not be sent, see Emails' });
+			return { inviteTested: to.data };
+		}
+		if (!canInvite(event))
+			return fail(400, { inviteError: 'Invites are for published events with an open signup' });
+		try {
+			return { invited: await sendInvites(url.origin, event, lists, note) };
+		} catch (err) {
+			return fail(400, { inviteError: err instanceof Error ? err.message : 'Could not send' });
+		}
 	},
 	/** AI flyer from the event details + a style reference + an optional prompt. */
 	/**

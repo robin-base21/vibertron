@@ -5,6 +5,7 @@ import bold from '$lib/assets/og/ElmsSans-Bold.ttf';
 import medium from '$lib/assets/og/ElmsSans-Medium.ttf';
 import display from '$lib/assets/og/LilitaOne-Regular.ttf';
 import hangul from '$lib/assets/og/NotoSansKR-Bold-hangul.woff';
+import { needsWhiteText } from '$lib/color';
 import mark from '../../../static/favicon.svg?raw';
 import wordmark from '../../../static/brand/ourbusan-vibe-wordmark-black-orange.svg?raw';
 
@@ -34,6 +35,8 @@ export interface OgCard {
 	/** Short facts under the headline (date, place). */
 	lines: string[];
 	art: OgArt;
+	/** Background, "#rrggbb"; left out: our orange. */
+	color?: string;
 }
 
 const INK = '#121212';
@@ -325,14 +328,16 @@ export async function drawCard(card: OgCard, host: string): Promise<Uint8Array<A
 	const textWidth = OG_WIDTH - 2 * PAD - (art ? art.width + 44 : 0);
 	const narrow = textWidth < 700;
 	const headline = shorten(plain(card.headline), 90);
-	const color = photo ? '#ffffff' : INK;
+	const background = card.color ?? BRAND;
+	const light = !photo && needsWhiteText(background);
+	const color = photo || light ? '#ffffff' : INK;
 
 	const tree = box(
 		{
 			width: OG_WIDTH,
 			height: OG_HEIGHT,
 			flexDirection: 'column',
-			background: BRAND,
+			background,
 			fontFamily: 'Elms, Hangul',
 			fontWeight: 500,
 			color: INK
@@ -373,8 +378,8 @@ export async function drawCard(card: OgCard, host: string): Promise<Uint8Array<A
 						transform: 'rotate(-3deg)',
 						borderRadius: 40,
 						padding: '10px 26px 12px',
-						background: photo ? BRAND : INK,
-						color: photo ? INK : '#ffffff',
+						background: photo ? BRAND : light ? '#ffffff' : INK,
+						color: photo || light ? INK : '#ffffff',
 						fontFamily: 'Lilita, Hangul',
 						fontSize: 30,
 						lineHeight: 1.1
@@ -438,7 +443,7 @@ export async function drawCard(card: OgCard, host: string): Promise<Uint8Array<A
 		fonts: await loadFonts()
 	});
 	const jpeg = await sharp(Buffer.from(svg))
-		.flatten({ background: BRAND })
+		.flatten({ background })
 		.jpeg({ quality: 84, mozjpeg: true, chromaSubsampling: '4:4:4' })
 		.toBuffer();
 	return new Uint8Array(jpeg);

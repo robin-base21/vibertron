@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { db } from './db';
-import { events, signups, subscribers } from './db/schema';
+import { emails, events, optOuts, signups, subscribers } from './db/schema';
 import { siteEnv } from './env';
 import type { EventRow } from './events';
 import { sendMany } from './mail';
@@ -24,9 +24,9 @@ export function checkUnsubscribe(email: string, sig: string): boolean {
 export const unsubscribeUrl = (origin: string, email: string) =>
 	`${origin}/unsubscribe?e=${encodeURIComponent(email)}&s=${unsubscribeSig(email)}`;
 
-/** Subscribers to announce this event to: everyone not already signed up for it. */
+/** Subscribers to announce this event to: everyone not signed up for it or invited to it from a list. */
 export function audienceOf(event: EventRow): string[] {
-	const signedUp = new Set(
+	const reached = new Set(
 		db()
 			.select({ email: signups.email })
 			.from(signups)
@@ -34,12 +34,20 @@ export function audienceOf(event: EventRow): string[] {
 			.all()
 			.map((r) => r.email.toLowerCase())
 	);
+	for (const r of db()
+		.select({ to: emails.to })
+		.from(emails)
+		.where(
+			and(eq(emails.eventId, event.id), eq(emails.kind, 'invite'), ne(emails.status, 'failed'))
+		)
+		.all())
+		reached.add(r.to.toLowerCase());
 	return db()
 		.select({ email: subscribers.email })
 		.from(subscribers)
 		.all()
 		.map((r) => r.email)
-		.filter((e) => !signedUp.has(e.toLowerCase()));
+		.filter((e) => !reached.has(e.toLowerCase()));
 }
 
 export async function announce(origin: string, event: EventRow) {
@@ -59,6 +67,22 @@ export async function announce(origin: string, event: EventRow) {
 	return result;
 }
 
-export function unsubscribe(email: string) {
-	db().delete(subscribers).where(eq(subscribers.email, email)).run();
+/** No more emails about new events: off the subscriber list, and never invited from a list again. */
+export function unsubscribe(address: string) {
+	const email = address.toLowerCase();
+	db().transaction((tx) => {
+		tx.delete(subscribers).where(eq(subscribers.email, email)).run();
+		tx.insert(optOuts).values({ email }).onConflictDoNothing().run();
+	});
+}
+
+/** They asked to hear about new events (again). Keeps the original opt-in time. */
+export function subscribe(email: string, source: string) {
+	db().transaction((tx) => {
+		tx.insert(subscribers)
+			.values({ email, consentAt: new Date(), source })
+			.onConflictDoNothing()
+			.run();
+		tx.delete(optOuts).where(eq(optOuts.email, email.toLowerCase())).run();
+	});
 }

@@ -134,7 +134,8 @@ function sponsorPage(slug: string): Page | null {
 			sticker: 'Our sponsor',
 			headline: s.name,
 			lines: [supported].filter((l) => l !== null),
-			art: { kind: 'logos', logos: [{ name: s.name, file: logoFile(s.logo) }] }
+			art: { kind: 'logos', logos: [{ name: s.name, file: logoFile(s.logo) }] },
+			color: s.color ?? undefined
 		},
 		store: `sponsor-${s.id}`
 	};

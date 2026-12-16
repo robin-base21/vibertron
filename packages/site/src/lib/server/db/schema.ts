@@ -122,6 +122,34 @@ export const subscribers = sqliteTable('subscribers', {
 	source: text('source').notNull()
 });
 
+/** Unsubscribed for good: never invited again, also when a list with them is uploaded later. */
+export const optOuts = sqliteTable('opt_outs', {
+	email: text('email').primaryKey(),
+	createdAt: createdAt()
+});
+
+/** Email lists from outside the site, uploaded by an admin to invite people to events. */
+export const contactLists = sqliteTable('contact_lists', {
+	id: text('id').primaryKey(),
+	name: text('name').notNull(),
+	/** Ends the sentence "You get this because ..." in every invite. */
+	reason: text('reason').notNull(),
+	createdAt: createdAt()
+});
+
+export const contacts = sqliteTable(
+	'contacts',
+	{
+		listId: text('list_id')
+			.notNull()
+			.references(() => contactLists.id, { onDelete: 'cascade' }),
+		/** Lower case. */
+		email: text('email').notNull(),
+		name: text('name')
+	},
+	(t) => [primaryKey({ columns: [t.listId, t.email] })]
+);
+
 /** The latest results pushed by Vibertron for an event (PublishPayload JSON). */
 export const results = sqliteTable('results', {
 	eventId: text('event_id')
@@ -189,6 +217,8 @@ export const sponsors = sqliteTable('sponsors', {
 	details: text('details'),
 	/** Their social pages: a JSON list of links, in the order entered (see $lib/socials). */
 	socials: text('socials').notNull().default('[]'),
+	/** Their brand colour, "#rrggbb", for their own page; null: our orange. */
+	color: text('color'),
 	/** Where their event recap goes; never shown publicly. */
 	contactEmail: text('contact_email'),
 	/** PNG in SITE_DATA_DIR/sponsor-logos/; changes name when replaced. */

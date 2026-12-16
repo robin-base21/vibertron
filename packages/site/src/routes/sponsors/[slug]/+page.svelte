@@ -4,12 +4,16 @@
 	import ShowcaseCard from '$lib/components/ShowcaseCard.svelte';
 	import SponsorGifts from '$lib/components/SponsorGifts.svelte';
 	import SponsorLogo from '$lib/components/SponsorLogo.svelte';
+	import { BRAND_COLOR, needsWhiteText } from '$lib/color';
 	import { socialLink } from '$lib/socials';
 	import { formatMonth, formatShortDate, hostOf, paragraphs } from '$lib/format';
 
 	let { data } = $props();
 
 	const s = $derived(data.sponsor);
+	const color = $derived(s.color ?? BRAND_COLOR);
+	/** White text on their colour; the black label and button turn white with it. */
+	const light = $derived(needsWhiteText(color));
 	const next = $derived(s.events.find((e) => e.upcoming));
 </script>
 
@@ -18,14 +22,14 @@
 	{@html `<script type="application/ld+json">${data.jsonLd}</${'script'}>`}
 </svelte:head>
 
-<section class="border-b-2 border-ink bg-brand">
+<section class={['border-b-2 border-ink', light && 'text-white']} style:background-color={color}>
 	<div class="shell flex flex-col gap-6 py-7 sm:py-10">
 		<a href="/sponsors" class="self-start text-sm font-medium underline underline-offset-4"
 			>← All sponsors</a
 		>
 		<div class="grid items-center gap-8 lg:grid-cols-[1fr_24rem]">
 			<div
-				class="relative grid h-52 place-items-center card px-10 py-8 sm:h-64 lg:order-last lg:rotate-1"
+				class="relative grid h-52 place-items-center card px-10 py-8 text-ink sm:h-64 lg:order-last lg:rotate-1"
 			>
 				<SponsorLogo
 					sponsor={s}
@@ -35,7 +39,10 @@
 			</div>
 			<div class="flex flex-col items-start gap-4">
 				<span
-					class="inline-block -rotate-3 rounded-full bg-ink px-4 py-1.5 font-display text-sm text-white"
+					class={[
+						'inline-block -rotate-3 rounded-full px-4 py-1.5 font-display text-sm',
+						light ? 'bg-white text-ink' : 'bg-ink text-white'
+					]}
 					>{next
 						? `Supporting ${next.startsAt ? formatShortDate(next.startsAt) : 'the next event'}`
 						: 'Our sponsor'}</span
@@ -59,7 +66,11 @@
 					</p>
 				{/if}
 				{#if s.url}
-					<a href={s.url} target="_blank" rel="noopener" class="btn-ink"
+					<a
+						href={s.url}
+						target="_blank"
+						rel="noopener"
+						class={light ? 'btn-line bg-white text-ink' : 'btn-ink'}
 						>Visit {hostOf(s.url)}<ArrowUpRight size={18} /></a
 					>
 				{/if}
@@ -73,7 +84,7 @@
 									rel="noopener"
 									aria-label="{s.name} on {l.label}"
 									title={l.label}
-									class="grid size-12 place-items-center rounded-full border-2 border-ink bg-white transition-transform duration-150 hover:-translate-y-0.5"
+									class="grid size-12 place-items-center rounded-full border-2 border-ink bg-white text-ink transition-transform duration-150 hover:-translate-y-0.5"
 									><SocialIcon network={l.network} /></a
 								>
 							</li>

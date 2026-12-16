@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { ExternalLink } from '@lucide/svelte';
+	import ColorField from '$lib/components/ColorField.svelte';
 	import SocialsField from '$lib/components/SocialsField.svelte';
-
 	import { DETAILS_MAX_CHARS } from '$lib/socials';
 
 	let { data, form } = $props();
@@ -78,6 +78,7 @@
 				></textarea>
 			</label>
 			<SocialsField value={s?.socials ?? []} />
+			<ColorField value={s?.color ?? null} />
 			<label class="flex flex-col gap-1 text-sm font-medium">
 				Contact email
 				<span class="text-xs font-normal text-ink/55"

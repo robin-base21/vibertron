@@ -28,6 +28,7 @@
 		{ href: '/admin/events/new', label: 'New event' },
 		{ href: '/admin/showcase', label: 'Showcase' },
 		{ href: '/admin/subscribers', label: 'Subscribers' },
+		{ href: '/admin/contacts', label: 'Contacts' },
 		{ href: '/admin/sponsors', label: 'Sponsors' },
 		{ href: '/admin/messages', label: 'Messages' },
 		{ href: '/admin/emails', label: 'Emails' }

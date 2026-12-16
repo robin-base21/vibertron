@@ -351,9 +351,53 @@ export function paidMail(origin: string, e: EventRow, o: { name: string; link: s
 	]);
 }
 
+/** Adds the unsubscribe link at the end of the footer (which must be `footer`). */
+function withUnsubscribe(r: Rendered, footer: string, unsubscribe: string): Rendered {
+	const link = `<a href="${esc(unsubscribe)}" style="color:#777">Unsubscribe</a>`;
+	return {
+		...r,
+		html: r.html.replace(`${esc(footer)}</p>`, () => `${esc(footer)} ${link}</p>`),
+		text: `${r.text}\nUnsubscribe: ${unsubscribe}`
+	};
+}
+
+/** An invite to someone from an uploaded list. */
+export function inviteMail(
+	origin: string,
+	e: EventRow,
+	o: {
+		name: string | null;
+		/** Ends "You get this because ...". */
+		reason: string;
+		/** A personal line from the organiser, instead of the standard one. */
+		note: string;
+		unsubscribe: string;
+	}
+): Rendered {
+	const footer = `OurBusan.vibe · Busan, Korea. You get this because ${o.reason}.`;
+	const note = paragraphs(o.note);
+	const r = render(
+		origin,
+		`You’re invited: ${e.name}`,
+		o.name ? `Hi ${o.name}, you’re invited` : 'You’re invited',
+		[
+			...(note.length
+				? note.map((p) => ({ p }))
+				: [{ p: 'We’re hosting another build event in Busan, and we’d love to have you there.' }]),
+			...(e.tagline ? [{ p: e.tagline }] : []),
+			eventDetails(origin, e),
+			{ button: { label: 'Save my seat', href: `${origin}/events/${e.slug}/signup` } }
+		],
+		footer
+	);
+	return withUnsubscribe(r, footer, o.unsubscribe);
+}
+
 /** Admin announcement of a new event to the subscriber list. */
 export function announceMail(origin: string, e: EventRow, unsubscribe: string): Rendered {
 	const intro = paragraphs(e.description)[0];
+	const footer =
+		'OurBusan.vibe · Busan, Korea. You get this because you asked to hear about new events.';
 	const r = render(
 		origin,
 		`New event: ${e.name}`,
@@ -364,17 +408,9 @@ export function announceMail(origin: string, e: EventRow, unsubscribe: string): 
 			...(intro ? [{ p: intro.length > 400 ? `${intro.slice(0, 400).trimEnd()}…` : intro }] : []),
 			{ button: { label: 'Save my seat', href: `${origin}/events/${e.slug}/signup` } }
 		],
-		'OurBusan.vibe · Busan, Korea. You get this because you asked to hear about new events.'
+		footer
 	);
-	const link = `<a href="${esc(unsubscribe)}" style="color:#777">Unsubscribe</a>`;
-	return {
-		...r,
-		html: r.html.replace(
-			'asked to hear about new events.</p>',
-			`asked to hear about new events. ${link}</p>`
-		),
-		text: `${r.text}\nUnsubscribe: ${unsubscribe}`
-	};
+	return withUnsubscribe(r, footer, unsubscribe);
 }
 
 /** What happens to a deposit on cancellation: due back, too late, no rule (ask), or nothing paid. */

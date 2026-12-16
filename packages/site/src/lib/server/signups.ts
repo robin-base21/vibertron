@@ -6,7 +6,8 @@ import { refundOnCancel } from '$lib/refund';
 import { CONFIRM_WINDOW_MS, seatsLeft, signupState } from '$lib/seats';
 import { DEFAULT_FORM, SignupForm, type Answers, type Deposit } from '$lib/signupForm';
 import { db } from './db';
-import { signups, subscribers } from './db/schema';
+import { signups } from './db/schema';
+import { subscribe } from './announce';
 import { siteEnv } from './env';
 import type { EventRow } from './events';
 
@@ -226,12 +227,7 @@ export function saveConfirmations(
 		.where(eq(signups.id, s.id))
 		.returning()
 		.get()!;
-	if (newsletter)
-		db()
-			.insert(subscribers)
-			.values({ email: s.email, consentAt: now, source: `signup:${event.slug}` })
-			.onConflictDoNothing()
-			.run();
+	if (newsletter) subscribe(s.email, `signup:${event.slug}`);
 	return row;
 }
 

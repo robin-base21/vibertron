@@ -141,6 +141,20 @@
       "when": 1797405432700,
       "tag": "0019_sponsor_details",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797412028304,
+      "tag": "0020_sponsor_color",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797413621125,
+      "tag": "0021_contacts",
+      "breakpoints": true
     }
   ]
 }

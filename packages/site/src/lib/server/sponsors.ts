@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { and, asc, eq, isNull, max, or } from 'drizzle-orm';
 import sharp from 'sharp';
 import { z } from 'zod';
+import { parseColor } from '$lib/color';
 import { DETAILS_MAX_CHARS, parseSocials } from '$lib/socials';
 import { db } from './db';
 import { eventSponsors, events, results, sponsors } from './db/schema';
@@ -48,6 +49,16 @@ export const SponsorFields = z.object({
 			const { links, error } = parseSocials(text);
 			if (error) ctx.addIssue({ code: 'custom', message: error });
 			return JSON.stringify(links.map((l) => l.url));
+		}),
+	color: z
+		.string()
+		.trim()
+		.max(20, 'Write the brand colour like #1d4ed8')
+		.transform((s, ctx) => {
+			const color = parseColor(s);
+			if (s && !color)
+				ctx.addIssue({ code: 'custom', message: 'Write the brand colour like #1d4ed8' });
+			return color;
 		}),
 	contactEmail: z
 		.string()
@@ -270,6 +281,8 @@ export interface SponsorCard {
 	about: string | null;
 	details: string | null;
 	socials: string[];
+	/** "#rrggbb"; null: our orange. */
+	color: string | null;
 	logo: string | null;
 	logoTransparent: boolean;
 	/** Date of their first published event. */
@@ -333,6 +346,7 @@ export function publicSponsors(): SponsorCard[] {
 					about: s.about,
 					details: s.details,
 					socials: socialsOf(s),
+					color: s.color,
 					logo: logoUrl(s),
 					logoTransparent: s.logoTransparent,
 					since: dated.at(-1)?.startsAt ?? null,

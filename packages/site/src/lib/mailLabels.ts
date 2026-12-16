@@ -11,5 +11,7 @@ export const MAIL_LABEL: Record<string, string> = {
 	contact: 'Contact form',
 	recap: 'Sponsor recap',
 	nudge: 'Signup reminder',
-	daybefore: 'Day-before email'
+	daybefore: 'Day-before email',
+	invite: 'Invite',
+	invitetest: 'Invite (test)'
 };

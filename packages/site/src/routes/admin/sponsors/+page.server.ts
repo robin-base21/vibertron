@@ -28,6 +28,7 @@ export const load: PageServerLoad = () => {
 			about: s.about,
 			details: s.details,
 			socials: socialsOf(s),
+			color: s.color,
 			contactEmail: s.contactEmail,
 			logo: logoUrl(s),
 			events: links.filter((l) => l.sponsorId === s.id).map(({ id, name }) => ({ id, name }))
@@ -45,6 +46,7 @@ export const actions: Actions = {
 			about: data.get('about') ?? '',
 			details: data.get('details') ?? '',
 			socials: data.get('socials') ?? '',
+			color: data.get('color') ?? '',
 			contactEmail: data.get('contactEmail') ?? ''
 		});
 		if (!parsed.success)
