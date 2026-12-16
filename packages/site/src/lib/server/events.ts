@@ -166,7 +166,7 @@ export function spotsLeft(event: EventRow): number | null {
 	return seatsLeft(event.capacity, rows, new Date());
 }
 
-export const slugify = (s: string) =>
+export const slugify = (s: string, fallback = 'event') =>
 	s
 		.toLowerCase()
 		.normalize('NFKD')
@@ -174,7 +174,7 @@ export const slugify = (s: string) =>
 		.trim()
 		.replace(/[\s_]+/g, '-')
 		.replace(/-+/g, '-')
-		.slice(0, 50) || 'event';
+		.slice(0, 50) || fallback;
 
 /** A slug not taken yet (appends -2, -3, ...). */
 export function freeSlug(base: string, exceptId?: string): string {
@@ -307,4 +307,6 @@ export async function deleteEvent(id: string) {
 	db().delete(events).where(eq(events.id, id)).run();
 	for (const dir of ['flyers', 'proofs', 'decks', 'manual-decks', 'reviews'])
 		await rm(resolve(siteEnv.dataDir, dir, id), { recursive: true, force: true });
+	for (const page of ['event', 'signup'])
+		await rm(resolve(siteEnv.dataDir, 'og', `${page}-${id}`), { recursive: true, force: true });
 }

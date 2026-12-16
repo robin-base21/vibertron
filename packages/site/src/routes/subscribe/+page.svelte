@@ -4,8 +4,6 @@
 	let { form } = $props();
 </script>
 
-<svelte:head><title>Stay in the loop · OurBusan.vibe</title></svelte:head>
-
 <section class="shell flex flex-col items-start gap-6 pt-16">
 	<span class="sticker">Newsletter</span>
 	{#if form?.ok}

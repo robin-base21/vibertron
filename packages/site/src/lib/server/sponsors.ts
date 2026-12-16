@@ -1,11 +1,11 @@
 import { mkdir, rename, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { and, asc, eq, max, or } from 'drizzle-orm';
+import { and, asc, eq, isNull, max, or } from 'drizzle-orm';
 import sharp from 'sharp';
 import { z } from 'zod';
 import { db } from './db';
 import { eventSponsors, events, results, sponsors } from './db/schema';
-import { startOfToday } from './events';
+import { slugify, startOfToday } from './events';
 import { siteEnv } from './env';
 
 // Sponsors live in one list (admin → Sponsors) and are added to events with what they gave. They
@@ -73,7 +73,34 @@ async function storeLogo(bytes: Uint8Array): Promise<{ ref: string; transparent:
 	return { ref, transparent };
 }
 
-export const allSponsors = () => db().select().from(sponsors).orderBy(asc(sponsors.name)).all();
+/** Paths under /sponsors that are pages of their own. */
+const RESERVED = new Set(['become', 'logos']);
+
+function freeSponsorSlug(name: string): string {
+	const base = slugify(name, 'sponsor');
+	for (let i = 1; ; i++) {
+		const slug = i === 1 ? base : `${base}-${i}`;
+		if (RESERVED.has(slug)) continue;
+		if (!db().select({ id: sponsors.id }).from(sponsors).where(eq(sponsors.slug, slug)).get())
+			return slug;
+	}
+}
+
+export function allSponsors(): (SponsorRow & { slug: string })[] {
+	// Sponsors from before they had pages get their address on first use.
+	for (const s of db().select().from(sponsors).where(isNull(sponsors.slug)).all())
+		db()
+			.update(sponsors)
+			.set({ slug: freeSponsorSlug(s.name) })
+			.where(eq(sponsors.id, s.id))
+			.run();
+	return db()
+		.select()
+		.from(sponsors)
+		.orderBy(asc(sponsors.name))
+		.all()
+		.map((s) => ({ ...s, slug: s.slug! }));
+}
 export const sponsorById = (id: string) =>
 	db().select().from(sponsors).where(eq(sponsors.id, id)).get() ?? null;
 
@@ -94,7 +121,7 @@ export async function saveSponsor(
 		? db().update(sponsors).set(values).where(eq(sponsors.id, old.id)).returning().get()!
 		: db()
 				.insert(sponsors)
-				.values({ id: crypto.randomUUID(), ...values })
+				.values({ id: crypto.randomUUID(), slug: freeSponsorSlug(fields.name), ...values })
 				.returning()
 				.get();
 	if (stored && old?.logoRef) await rm(join(logoDir(), old.logoRef), { force: true });
@@ -106,6 +133,7 @@ export async function deleteSponsor(id: string) {
 	if (!old) return;
 	db().delete(sponsors).where(eq(sponsors.id, id)).run();
 	if (old.logoRef) await rm(join(logoDir(), old.logoRef), { force: true });
+	await rm(resolve(siteEnv.dataDir, 'og', `sponsor-${id}`), { recursive: true, force: true });
 }
 
 // ----- per event -----
@@ -214,6 +242,7 @@ export function sponsorsForVibertron(id: string, slug: string): EventSponsor[] {
 
 export interface SponsorCard {
 	id: string;
+	slug: string;
 	name: string;
 	url: string | null;
 	about: string | null;
@@ -274,6 +303,7 @@ export function publicSponsors(): SponsorCard[] {
 			return {
 				card: {
 					id: s.id,
+					slug: s.slug,
 					name: s.name,
 					url: s.url,
 					about: s.about,
@@ -293,3 +323,6 @@ export function publicSponsors(): SponsorCard[] {
 		)
 		.map((x) => x.card);
 }
+
+export const sponsorBySlug = (slug: string): SponsorCard | null =>
+	publicSponsors().find((s) => s.slug === slug) ?? null;

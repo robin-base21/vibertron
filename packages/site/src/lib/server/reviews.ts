@@ -103,6 +103,13 @@ export async function publicReview(eventId: string) {
 	};
 }
 
+/** Opening lines and first picture (its id) of a published review. */
+export function reviewSummary(eventId: string) {
+	const row = reviewOf(eventId);
+	if (!row?.publishedAt || !row.body.trim()) return null;
+	return { excerpt: reviewExcerpt(row.body), image: reviewImageIds(row.body, eventId)[0] ?? null };
+}
+
 /** For the past-event cards: opening lines and first picture (small copy) of published reviews. */
 export async function reviewTeasers(
 	eventIds: string[]

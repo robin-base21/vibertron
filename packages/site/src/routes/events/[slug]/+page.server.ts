@@ -7,7 +7,7 @@ import { sponsorsOf } from '$lib/server/sponsors';
 import { currentSignup } from '$lib/server/signups';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, cookies, url }) => {
+export const load: PageServerLoad = async ({ params, cookies }) => {
 	const found = eventBySlug(params.slug);
 	if (!found || !found.event.published) error(404, 'Event not found');
 	const { event, results } = found;
@@ -20,16 +20,12 @@ export const load: PageServerLoad = async ({ params, cookies, url }) => {
 		flyer: event.flyerId
 			? {
 					src: `/flyers/${event.flyerId}`,
-					abs: `${url.origin}/flyers/${event.flyerId}.jpg`,
 					placeholder: await flyerPlaceholder(event.flyerId)
 				}
 			: null,
 		results,
 		review: review && {
-			html: review.html,
-			excerpt: review.excerpt,
-			/** Link previews show the review's first picture. */
-			image: review.image ? `${url.origin}/reviews/${event.id}/${review.image}.jpg` : null
+			html: review.html
 		},
 		projects: showcaseItems([{ event, results }]),
 		sponsors: sponsorsOf(event.id).map((s) => ({

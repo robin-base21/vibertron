@@ -18,21 +18,6 @@
 	const winner = $derived(results?.ranking.find((r) => r.rank === 1) ?? null);
 </script>
 
-<svelte:head>
-	<title>{event.name} · OurBusan.vibe</title>
-	{#if event.tagline}<meta name="description" content={event.tagline} />{/if}
-	<meta property="og:title" content={event.name} />
-	{#if data.review?.excerpt || event.tagline}<meta
-			property="og:description"
-			content={data.review?.excerpt || event.tagline}
-		/>{/if}
-	{#if data.review?.image || data.flyer}<meta
-			property="og:image"
-			content={data.review?.image ?? data.flyer?.abs}
-		/>
-		<meta name="twitter:card" content="summary_large_image" />{/if}
-</svelte:head>
-
 <!-- Header band -->
 <section class="border-b-2 border-ink bg-brand">
 	<div class="shell flex flex-col items-start gap-3 py-7 sm:gap-4 sm:py-10">

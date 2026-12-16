@@ -86,8 +86,6 @@
 		'flex cursor-pointer items-center gap-3 rounded-xl border-2 border-ink px-4 py-3 transition-colors has-[:checked]:bg-brand has-[:checked]:shadow-[3px_3px_0_0_var(--color-ink)] hover:bg-cream has-[:checked]:hover:bg-brand';
 </script>
 
-<svelte:head><title>Sign up · {event.name}</title></svelte:head>
-
 <section class="border-b-2 border-ink bg-brand">
 	<div class="shell flex flex-col gap-3 py-8">
 		<a href="/events/{event.slug}" class="text-sm font-medium underline underline-offset-2"

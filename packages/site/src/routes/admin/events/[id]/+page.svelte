@@ -872,6 +872,23 @@
 			ai={data.ai}
 			error={form?.error}
 		/>
+		{#if data.shareImage}
+			<div class="mt-6 flex flex-col gap-3 border-t-2 border-dashed border-ink pt-6">
+				<h3 class="text-lg font-semibold">When the link is shared</h3>
+				<img
+					src={data.shareImage}
+					alt="How this event’s link looks when shared"
+					width="1200"
+					height="630"
+					loading="lazy"
+					class="h-auto w-full max-w-xl rounded-2xl border-2 border-ink"
+				/>
+				<p class="max-w-xl text-sm text-ink/65">
+					Made from the saved details and the chosen flyer. Chat apps remember a preview for a few
+					days, so a link you already sent can keep showing the old one.
+				</p>
+			</div>
+		{/if}
 		<form
 			class="mt-6 border-t-2 border-dashed border-ink pt-6"
 			method="POST"

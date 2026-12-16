@@ -120,6 +120,13 @@
       "when": 1797232879341,
       "tag": "0016_day_before_checkin",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797402052558,
+      "tag": "0017_sponsor_slug",
+      "breakpoints": true
     }
   ]
 }

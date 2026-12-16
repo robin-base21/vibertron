@@ -6,8 +6,6 @@
 	let { data } = $props();
 </script>
 
-<svelte:head><title>Events · OurBusan.vibe</title></svelte:head>
-
 <section class="shell pt-14">
 	<SectionHead label="Up next" title="Upcoming events" />
 	{#if data.upcoming.length}

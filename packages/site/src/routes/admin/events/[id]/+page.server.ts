@@ -45,6 +45,7 @@ import {
 	sponsorById,
 	sponsorsOf
 } from '$lib/server/sponsors';
+import { eventImagePath } from '$lib/server/social';
 import { sendSponsorRecap } from '$lib/server/sponsorRecap';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -78,6 +79,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	return {
 		event,
 		signupForm: formOf(event),
+		/** What chat apps show when the event's link is shared. */
+		shareImage: await eventImagePath(event.slug),
 		signups: d
 			.select()
 			.from(signups)

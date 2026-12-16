@@ -1,27 +1,13 @@
 <script lang="ts">
-	import { ArrowUpRight, CalendarClock, Trophy } from '@lucide/svelte';
+	import { ArrowUpRight } from '@lucide/svelte';
+	import SponsorGifts from '$lib/components/SponsorGifts.svelte';
 	import SponsorLogo from '$lib/components/SponsorLogo.svelte';
-	import {
-		formatDate,
-		formatDay,
-		formatMonth,
-		formatShortDate,
-		hostOf,
-		ordinal
-	} from '$lib/format';
+	import { formatMonth, formatShortDate, hostOf } from '$lib/format';
 
 	let { data } = $props();
 
 	const count = $derived(data.sponsors.length);
 </script>
-
-<svelte:head>
-	<title>Our sponsors · OurBusan.vibe</title>
-	<meta
-		name="description"
-		content="The companies and people behind the prizes, tools and venue of our build afternoons in Busan, and what each of them gave."
-	/>
-</svelte:head>
 
 <section class="border-b-2 border-ink bg-brand">
 	<div class="shell grid items-center gap-8 py-9 sm:py-12 lg:grid-cols-[1fr_auto]">
@@ -67,7 +53,9 @@
 			{#each data.sponsors as s (s.id)}
 				{@const next = s.events.find((e) => e.upcoming)}
 				<li id={s.id} class="flex scroll-mt-28 flex-col overflow-hidden card">
-					<div
+					<a
+						href="/sponsors/{s.slug}"
+						aria-label={s.name}
 						class="relative grid h-44 place-items-center border-b-2 border-ink bg-cream px-10 py-8"
 					>
 						<SponsorLogo sponsor={s} class="max-h-20 max-w-[70%] text-4xl" />
@@ -79,12 +67,18 @@
 									: 'the next event'}</span
 							>
 						{/if}
-					</div>
+					</a>
 
 					<div class="flex flex-1 flex-col gap-5 p-6 sm:p-7">
 						<div class="flex flex-col gap-2">
 							<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-								<h2 class="text-2xl font-semibold tracking-tight">{s.name}</h2>
+								<h2 class="text-2xl font-semibold tracking-tight">
+									<a
+										href="/sponsors/{s.slug}"
+										class="decoration-brand decoration-2 underline-offset-4 hover:underline"
+										>{s.name}</a
+									>
+								</h2>
 								{#if s.url}
 									<a
 										href={s.url}
@@ -113,55 +107,7 @@
 								<h3 class="text-xs font-bold tracking-[0.18em] text-ink/60 uppercase">
 									What they gave
 								</h3>
-								<ul class="flex flex-col">
-									{#each s.events as e (e.slug)}
-										{@const day = formatDay(e.startsAt)}
-										<li
-											class="flex items-start gap-4 border-t border-dashed border-ink/40 py-3.5 first:border-t-0 first:pt-1"
-										>
-											<span
-												class={[
-													'flex w-14 shrink-0 flex-col items-center rounded-xl border-2 border-ink py-1 leading-none',
-													e.upcoming ? 'bg-brand' : 'bg-white'
-												]}
-												title={formatDate(e.startsAt)}
-											>
-												{#if day}
-													<span class="text-[0.65rem] font-bold tracking-wider">{day.month}</span>
-													<span class="font-display text-2xl">{day.day}</span>
-												{:else}
-													<span class="py-1.5 text-xs font-bold">TBA</span>
-												{/if}
-											</span>
-											<span class="flex min-w-0 flex-col gap-1">
-												<a
-													href="/events/{e.slug}"
-													class="font-semibold underline decoration-brand decoration-2 underline-offset-4 hover:decoration-ink"
-													>{e.name}</a
-												>
-												{#if e.contribution}
-													<span class="text-ink/80">{e.contribution}</span>
-												{/if}
-												{#if e.place || e.upcoming}
-													<span class="flex flex-wrap gap-2 pt-0.5">
-														{#if e.place}
-															<span
-																class="inline-flex items-center gap-1 rounded-full bg-blush px-2.5 py-0.5 text-xs font-semibold"
-																><Trophy size={12} /> Prize for {ordinal(e.place)} place</span
-															>
-														{/if}
-														{#if e.upcoming}
-															<span
-																class="inline-flex items-center gap-1 rounded-full border border-ink px-2.5 py-0.5 text-xs font-semibold"
-																><CalendarClock size={12} /> Coming up</span
-															>
-														{/if}
-													</span>
-												{/if}
-											</span>
-										</li>
-									{/each}
-								</ul>
+								<SponsorGifts events={s.events} />
 							</div>
 						{/if}
 					</div>

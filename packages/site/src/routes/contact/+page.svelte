@@ -12,14 +12,6 @@
 	let busy = $state(false);
 </script>
 
-<svelte:head>
-	<title>Contact · OurBusan.vibe</title>
-	<meta
-		name="description"
-		content="Questions about an event, or want to host or sponsor one? Write to us."
-	/>
-</svelte:head>
-
 <section class="border-b-2 border-ink bg-brand">
 	<div class="shell flex flex-col items-start gap-3 py-7 sm:gap-4 sm:py-10">
 		<span

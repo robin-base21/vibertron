@@ -23,8 +23,6 @@
 	];
 </script>
 
-<svelte:head><title>About · OurBusan.vibe</title></svelte:head>
-
 <section class="border-b-2 border-ink bg-brand">
 	<div class="shell flex flex-col items-start gap-3 py-7 sm:gap-4 sm:py-10">
 		<span

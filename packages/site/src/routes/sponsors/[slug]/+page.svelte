@@ -1,0 +1,117 @@
+<script lang="ts">
+	import { ArrowUpRight } from '@lucide/svelte';
+	import ShowcaseCard from '$lib/components/ShowcaseCard.svelte';
+	import SponsorGifts from '$lib/components/SponsorGifts.svelte';
+	import SponsorLogo from '$lib/components/SponsorLogo.svelte';
+	import { formatMonth, formatShortDate, hostOf } from '$lib/format';
+
+	let { data } = $props();
+
+	const s = $derived(data.sponsor);
+	const next = $derived(s.events.find((e) => e.upcoming));
+</script>
+
+<section class="border-b-2 border-ink bg-brand">
+	<div class="shell flex flex-col gap-6 py-7 sm:py-10">
+		<a href="/sponsors" class="self-start text-sm font-medium underline underline-offset-4"
+			>← All sponsors</a
+		>
+		<div class="grid items-center gap-8 lg:grid-cols-[1fr_24rem]">
+			<div
+				class="relative grid h-52 place-items-center card px-10 py-8 sm:h-64 lg:order-last lg:rotate-1"
+			>
+				<SponsorLogo
+					sponsor={s}
+					decorative
+					class={s.logo ? 'max-h-28 max-w-full sm:max-h-36' : 'max-w-full text-4xl text-wrap'}
+				/>
+			</div>
+			<div class="flex flex-col items-start gap-4">
+				<span
+					class="inline-block -rotate-3 rounded-full bg-ink px-4 py-1.5 font-display text-sm text-white"
+					>{next
+						? `Supporting ${next.startsAt ? formatShortDate(next.startsAt) : 'the next event'}`
+						: 'Our sponsor'}</span
+				>
+				<h1
+					class="max-w-3xl text-4xl leading-[1.05] font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-6xl"
+				>
+					{s.name}
+				</h1>
+				{#if s.about}<p class="max-w-2xl text-lg font-medium">{s.about}</p>{/if}
+				{#if s.events.length}
+					<p class="font-medium">
+						{[
+							s.since &&
+								!(next && s.events.length === 1) &&
+								`Supporting since ${formatMonth(s.since)}`,
+							`${s.events.length} ${s.events.length === 1 ? 'event' : 'events'}`
+						]
+							.filter(Boolean)
+							.join(' · ')}
+					</p>
+				{/if}
+				{#if s.url}
+					<a href={s.url} target="_blank" rel="noopener" class="btn-ink"
+						>Visit {hostOf(s.url)}<ArrowUpRight size={18} /></a
+					>
+				{/if}
+			</div>
+		</div>
+	</div>
+</section>
+
+{#if s.events.length}
+	<section class="shell flex flex-col gap-5 pt-14">
+		<h2 class="text-3xl font-semibold tracking-tight">What they gave</h2>
+		<div class="card px-5 py-3 sm:px-7"><SponsorGifts events={s.events} /></div>
+	</section>
+{/if}
+
+{#if data.winners.length}
+	<section class="shell flex flex-col gap-5 pt-14">
+		<h2 class="text-3xl font-semibold tracking-tight">
+			Who won {data.winners.length === 1 ? 'their prize' : 'their prizes'}
+		</h2>
+		<ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+			{#each data.winners as w (w.item.siteEventId)}
+				<li class="flex flex-col gap-3">
+					{#if w.prize}<p class="font-medium">{w.prize}</p>{/if}
+					<ShowcaseCard item={w.item} />
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+
+{#if data.others.length}
+	<section class="shell flex flex-col gap-5 pt-14">
+		<h2 class="text-2xl font-semibold tracking-tight">Also supporting us</h2>
+		<ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+			{#each data.others as o (o.id)}
+				<li>
+					<a
+						href="/sponsors/{o.slug}"
+						aria-label={o.name}
+						class="grid h-24 card-hover place-items-center card px-4 py-4"
+					>
+						<SponsorLogo
+							sponsor={o}
+							decorative
+							class={o.logo ? 'max-h-full max-w-full' : 'text-center text-lg text-wrap'}
+						/>
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+
+<section class="shell pt-16">
+	<div
+		class="flex flex-col items-start gap-5 card bg-ink p-8 text-white sm:flex-row sm:items-center sm:justify-between"
+	>
+		<h2 class="text-2xl font-semibold tracking-tight">Want a page like this for your name?</h2>
+		<a href="/sponsors/become" class="btn-brand shrink-0">Become a sponsor</a>
+	</div>
+</section>

@@ -11,6 +11,7 @@
 
 	let { children, data } = $props();
 
+	const social = $derived(data.social);
 	const admin = $derived(page.url.pathname.startsWith('/admin'));
 	/** Keep the signup steps focused: no newsletter box competing with the form. */
 	const inSignup = $derived(page.url.pathname.endsWith('/signup') || page.url.pathname === '/next');
@@ -63,11 +64,30 @@
 </script>
 
 <svelte:head>
-	<title>OurBusan.vibe · build something in one afternoon</title>
-	<meta
-		name="description"
-		content="Hackathons and vibeathons: sign up for the next event and see what people built at the last ones."
-	/>
+	{#if social}
+		<title
+			>{social.title.includes('OurBusan.vibe')
+				? social.title
+				: `${social.title} · OurBusan.vibe`}</title
+		>
+		<meta name="description" content={social.description} />
+		<meta property="og:site_name" content="OurBusan.vibe" />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content={social.title} />
+		<meta property="og:description" content={social.description} />
+		<meta property="og:image" content={social.image} />
+		<meta property="og:image:type" content="image/jpeg" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content={social.title} />
+		<meta name="twitter:card" content="summary_large_image" />
+		{#if social.url}
+			<meta property="og:url" content={social.url} />
+			<link rel="canonical" href={social.url} />
+		{/if}
+	{:else}
+		<title>Admin · OurBusan.vibe</title>
+	{/if}
 	{#if analytics}
 		<script defer data-domain={PLAUSIBLE_DOMAIN} src="{PLAUSIBLE_HOST}/js/script.js"></script>
 	{/if}

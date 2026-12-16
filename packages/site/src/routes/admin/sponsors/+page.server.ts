@@ -21,6 +21,7 @@ export const load: PageServerLoad = () => {
 	return {
 		sponsors: allSponsors().map((s) => ({
 			id: s.id,
+			slug: s.slug,
 			name: s.name,
 			url: s.url,
 			about: s.about,

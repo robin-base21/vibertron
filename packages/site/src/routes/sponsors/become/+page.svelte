@@ -36,14 +36,6 @@
 	);
 </script>
 
-<svelte:head>
-	<title>Become a sponsor · OurBusan.vibe</title>
-	<meta
-		name="description"
-		content="Support an afternoon of building in Busan with prizes, money or tools, and put your name in front of the people who build."
-	/>
-</svelte:head>
-
 <section class="border-b-2 border-ink bg-brand">
 	<div class="shell flex flex-col items-start gap-4 py-8 sm:py-12">
 		<span

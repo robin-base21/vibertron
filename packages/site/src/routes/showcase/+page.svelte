@@ -5,8 +5,6 @@
 	let { data } = $props();
 </script>
 
-<svelte:head><title>Showcase · OurBusan.vibe</title></svelte:head>
-
 <section class="shell pt-14">
 	<SectionHead label="Showcase" title="Built in one afternoon" />
 	<p class="-mt-4 mb-8 max-w-2xl text-ink/70">

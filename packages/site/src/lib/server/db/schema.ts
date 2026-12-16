@@ -180,6 +180,8 @@ export const manualProjects = sqliteTable(
 export const sponsors = sqliteTable('sponsors', {
 	id: text('id').primaryKey(),
 	name: text('name').notNull(),
+	/** Address of their page, /sponsors/<slug>. Made from the first name and kept when it changes. */
+	slug: text('slug').unique(),
 	url: text('url'),
 	/** One public line about them ("Coworking space in Busan, our venue"). */
 	about: text('about'),

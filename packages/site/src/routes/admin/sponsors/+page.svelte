@@ -101,9 +101,9 @@
 			{/if}
 		</div>
 		<p class="max-w-2xl text-sm text-ink/65">
-			Everyone here is listed on the <a class="underline" href="/sponsors">sponsors page</a>. Add
-			them to an event in its Sponsors tab, with what they gave; they then show on the event page
-			and the venue TV, and you can send them a recap afterwards.
+			Everyone here is listed on the <a class="underline" href="/sponsors">sponsors page</a> and has a
+			page of their own. Add them to an event in its Sponsors tab, with what they gave; they then show
+			on the event page and the venue TV, and you can send them a recap afterwards.
 		</p>
 	</div>
 
@@ -150,6 +150,7 @@
 							</p>
 						</div>
 						<div class="flex items-center gap-4 text-sm">
+							<a class="underline" href="/sponsors/{s.slug}">Page</a>
 							<button class="underline" onclick={() => (editing = s.id)}>Edit</button>
 							<form
 								method="POST"
