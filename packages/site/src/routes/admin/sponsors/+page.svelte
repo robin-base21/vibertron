@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { ExternalLink } from '@lucide/svelte';
+	import SocialsField from '$lib/components/SocialsField.svelte';
+
+	import { DETAILS_MAX_CHARS } from '$lib/socials';
 
 	let { data, form } = $props();
 
@@ -60,6 +63,21 @@
 				>
 				<input class="field" name="about" maxlength="140" value={s?.about ?? ''} />
 			</label>
+			<label class="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
+				More about them
+				<span class="text-xs font-normal text-ink/55"
+					>Optional. A few paragraphs for their own page, and for search engines: what they do,
+					where they are, who they’re for. Leave an empty line between paragraphs.</span
+				>
+				<textarea
+					class="field"
+					name="details"
+					rows="6"
+					maxlength={DETAILS_MAX_CHARS}
+					defaultValue={s?.details ?? ''}
+				></textarea>
+			</label>
+			<SocialsField value={s?.socials ?? []} />
 			<label class="flex flex-col gap-1 text-sm font-medium">
 				Contact email
 				<span class="text-xs font-normal text-ink/55"

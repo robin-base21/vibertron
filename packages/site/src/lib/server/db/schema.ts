@@ -185,6 +185,10 @@ export const sponsors = sqliteTable('sponsors', {
 	url: text('url'),
 	/** One public line about them ("Coworking space in Busan, our venue"). */
 	about: text('about'),
+	/** A few paragraphs for their own page (plain text, blank lines between). */
+	details: text('details'),
+	/** Their social pages: a JSON list of links, in the order entered (see $lib/socials). */
+	socials: text('socials').notNull().default('[]'),
 	/** Where their event recap goes; never shown publicly. */
 	contactEmail: text('contact_email'),
 	/** PNG in SITE_DATA_DIR/sponsor-logos/; changes name when replaced. */

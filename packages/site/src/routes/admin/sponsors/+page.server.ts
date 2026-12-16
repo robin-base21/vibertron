@@ -8,7 +8,8 @@ import {
 	allSponsors,
 	deleteSponsor,
 	logoUrl,
-	saveSponsor
+	saveSponsor,
+	socialsOf
 } from '$lib/server/sponsors';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -25,6 +26,8 @@ export const load: PageServerLoad = () => {
 			name: s.name,
 			url: s.url,
 			about: s.about,
+			details: s.details,
+			socials: socialsOf(s),
 			contactEmail: s.contactEmail,
 			logo: logoUrl(s),
 			events: links.filter((l) => l.sponsorId === s.id).map(({ id, name }) => ({ id, name }))
@@ -40,6 +43,8 @@ export const actions: Actions = {
 			name: data.get('name') ?? '',
 			url: data.get('url') ?? '',
 			about: data.get('about') ?? '',
+			details: data.get('details') ?? '',
+			socials: data.get('socials') ?? '',
 			contactEmail: data.get('contactEmail') ?? ''
 		});
 		if (!parsed.success)

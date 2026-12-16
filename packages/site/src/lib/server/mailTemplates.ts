@@ -1,6 +1,7 @@
 import { topicLabel, type ContactMessage } from '$lib/contact';
 import { formatDate, formatTime, paragraphs } from '$lib/format';
 import { linkLovableHtml } from '$lib/lovable';
+import { nudgeSeats, type NudgeReason } from '$lib/nudge';
 import { refundDeadline } from '$lib/refund';
 import type { EventRow } from './events';
 
@@ -28,6 +29,8 @@ export interface Rendered {
 export interface Block {
 	/** Paragraph text (escaped here). */
 	p?: string;
+	/** A paragraph in bold (escaped here). */
+	strong?: string;
 	/** Someone's own words, line breaks kept (escaped here). */
 	quote?: string;
 	/** A row of up to three pictures (absolute URLs). */
@@ -52,6 +55,8 @@ function layout(origin: string, heading: string, blocks: Block[], footer: string
 		.map((b) => {
 			if (b.p)
 				return `<p style="margin:0 0 16px;font-size:16px;line-height:1.5;color:${INK}">${linkLovableHtml(esc(b.p), `color:${INK}`)}</p>`;
+			if (b.strong)
+				return `<p style="margin:0 0 6px;font-size:18px;line-height:1.4;font-weight:700;color:${INK}">${esc(b.strong)}</p>`;
 			if (b.images?.length) {
 				const w = Math.floor(100 / b.images.length);
 				return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;width:100%"><tr>${b.images
@@ -102,6 +107,7 @@ function plain(heading: string, blocks: Block[], footer: string): string {
 	const lines = [heading, ''];
 	for (const b of blocks) {
 		if (b.p) lines.push(b.p, '');
+		if (b.strong) lines.push(b.strong);
 		if (b.quote) lines.push(b.quote, '');
 		if (b.details) {
 			for (const [k, v, href] of b.details) lines.push(`${k}: ${v}${href ? ` (${href})` : ''}`);
@@ -171,10 +177,7 @@ export function confirmMail(
 	]);
 }
 
-/**
- * The one reminder an unfinished signup can get (sent by an admin). `seat`: the seat is saved for
- * good, held until `holdUntil`, or was released when the hold ran out.
- */
+/** The one reminder an unfinished signup can get (sent by an admin). */
 export function nudgeMail(
 	origin: string,
 	e: EventRow,
@@ -182,47 +185,61 @@ export function nudgeMail(
 		name: string;
 		link: string;
 		cancelLink: string;
-		reason: 'confirm' | 'steps' | 'deposit';
-		hasDeposit: boolean;
-		seat: 'saved' | 'held' | 'released';
-		holdUntil: Date | null;
+		reason: NudgeReason;
+		/** Their seat is held until then; null: the hold ran out. */
+		heldUntil: Date | null;
+		/** Free seats besides theirs; null: no limit. */
+		left: number | null;
 	}
 ): Rendered {
-	const lead =
-		o.reason === 'confirm'
-			? `You started signing up for ${e.name}, but your email isn’t confirmed yet. Tap the button to confirm it and finish your signup.`
-			: o.reason === 'deposit'
-				? `You’re one step away from ${e.name}: just the deposit is left.`
-				: o.hasDeposit
-					? `You started signing up for ${e.name}. A couple of steps are left, including the deposit.`
-					: `You started signing up for ${e.name}. A couple of questions are left; it takes about a minute.`;
-	const seat =
-		o.seat === 'held' && o.holdUntil
-			? `We hold your seat until ${at(o.holdUntil)}.`
-			: o.seat === 'released'
-				? 'Your held seat was released, but you can still get one while seats are left.'
-				: 'Your seat is saved.';
-	return render(origin, `You’re almost in: ${e.name}`, `Hi ${o.name}, you’re almost in`, [
-		{ p: `${lead} ${seat}` },
-		{
-			button: {
-				label: o.reason === 'confirm' ? 'Confirm and finish' : 'Finish my signup',
-				href: o.link
-			}
-		},
-		eventDetails(origin, e),
-		{
-			link: {
-				before: 'Can’t make it after all?',
-				label: 'Cancel your signup',
-				href: o.cancelLink,
-				after: 'so someone else gets the seat.'
-			}
-		},
-		...(o.reason === 'confirm'
-			? [{ small: 'Didn’t sign up? Ignore this email; nothing happens without the link.' }]
-			: [])
-	]);
+	const seats = nudgeSeats({
+		heldUntil: o.heldUntil && at(o.heldUntil),
+		left: o.left,
+		capacity: e.capacity
+	});
+	const missing = {
+		confirm: 'your email isn’t confirmed yet.',
+		steps: `a few questions${e.depositAmount === null ? '' : ' and the deposit'} are left.`,
+		deposit: 'just the deposit is left.'
+	}[o.reason];
+	const title = seats.full ? 'Your signup isn’t finished yet' : 'Your seat isn’t locked in yet';
+	return render(
+		origin,
+		`${title}: ${e.name}`,
+		`Hi ${o.name}, ${title[0]!.toLowerCase()}${title.slice(1)}`,
+		[
+			{
+				p: `We’ve got your signup for ${e.name}, but it’s not complete${
+					// On the waitlist no deposit is due.
+					seats.full && o.reason !== 'confirm' ? '.' : `: ${missing}`
+				}`
+			},
+			...(seats.strong ? [{ strong: seats.strong }] : []),
+			{ p: seats.text },
+			{
+				button: {
+					label: seats.full
+						? 'Join the waitlist'
+						: o.reason === 'confirm'
+							? 'Confirm and lock in my seat'
+							: 'Lock in my seat',
+					href: o.link
+				}
+			},
+			eventDetails(origin, e),
+			{
+				link: {
+					before: 'Can’t make it after all?',
+					label: 'Cancel your signup',
+					href: o.cancelLink,
+					after: o.heldUntil ? 'so someone else gets the seat.' : undefined
+				}
+			},
+			...(o.reason === 'confirm'
+				? [{ small: 'Didn’t sign up? Ignore this email; nothing happens without the link.' }]
+				: [])
+		]
+	);
 }
 
 /** The day before: when, where, what to bring and the check-in QR. */
@@ -464,3 +481,14 @@ export function contactMail(origin: string, m: ContactMessage): Rendered {
 		'OurBusan.vibe admin notification.'
 	);
 }
+
+/** An email as an admin checks it in the browser: the subject on top, then the email. */
+export const previewPage = (r: Rendered) =>
+	new Response(
+		r.html.replace(
+			/<body[^>]*>/,
+			(body) =>
+				`${body}<p style="margin:0;padding:12px 20px;background:${INK};color:#ffffff;font-size:14px">Preview · Subject: <strong>${esc(r.subject)}</strong></p>`
+		),
+		{ headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }
+	);

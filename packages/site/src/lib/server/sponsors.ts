@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { and, asc, eq, isNull, max, or } from 'drizzle-orm';
 import sharp from 'sharp';
 import { z } from 'zod';
+import { DETAILS_MAX_CHARS, parseSocials } from '$lib/socials';
 import { db } from './db';
 import { eventSponsors, events, results, sponsors } from './db/schema';
 import { slugify, startOfToday } from './events';
@@ -30,6 +31,24 @@ export const SponsorFields = z.object({
 		.transform((s) => s.replace(/\s+/g, ' ').trim())
 		.pipe(z.string().max(140, 'Keep the about line under 140 characters'))
 		.transform((s) => s || null),
+	details: z
+		.string()
+		.transform((s) => s.replace(/\r\n?/g, '\n').trim())
+		.pipe(
+			z
+				.string()
+				.max(DETAILS_MAX_CHARS, `Keep “More about them” under ${DETAILS_MAX_CHARS} characters`)
+		)
+		.transform((s) => s || null),
+	/** One link per line, stored as JSON. */
+	socials: z
+		.string()
+		.max(5000)
+		.transform((text, ctx) => {
+			const { links, error } = parseSocials(text);
+			if (error) ctx.addIssue({ code: 'custom', message: error });
+			return JSON.stringify(links.map((l) => l.url));
+		}),
 	contactEmail: z
 		.string()
 		.trim()
@@ -40,6 +59,9 @@ export const SponsorFields = z.object({
 });
 
 export const logoDir = () => resolve(siteEnv.dataDir, 'sponsor-logos');
+/** A sponsor's social links. */
+export const socialsOf = (s: Pick<SponsorRow, 'socials'>): string[] =>
+	z.array(z.string()).catch([]).parse(JSON.parse(s.socials));
 /** Public path of a logo (the name changes whenever the logo does). */
 export const logoUrl = (s: Pick<SponsorRow, 'logoRef'>) =>
 	s.logoRef ? `/sponsors/logos/${s.logoRef}` : null;
@@ -246,6 +268,8 @@ export interface SponsorCard {
 	name: string;
 	url: string | null;
 	about: string | null;
+	details: string | null;
+	socials: string[];
 	logo: string | null;
 	logoTransparent: boolean;
 	/** Date of their first published event. */
@@ -307,6 +331,8 @@ export function publicSponsors(): SponsorCard[] {
 					name: s.name,
 					url: s.url,
 					about: s.about,
+					details: s.details,
+					socials: socialsOf(s),
 					logo: logoUrl(s),
 					logoTransparent: s.logoTransparent,
 					since: dated.at(-1)?.startsAt ?? null,

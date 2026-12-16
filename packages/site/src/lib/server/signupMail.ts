@@ -1,5 +1,5 @@
 import { nudgeReason } from '$lib/nudge';
-import { CONFIRM_WINDOW_MS, signupState } from '$lib/seats';
+import { CONFIRM_WINDOW_MS, seatsLeft } from '$lib/seats';
 import { alreadySent, sendMail } from './mail';
 import {
 	cancelledMail,
@@ -52,38 +52,40 @@ export async function sendConfirm(origin: string, e: EventRow, s: SignupRow): Pr
 	);
 }
 
+/** The reminder as this person would get it now; null when there is nothing to remind them about. */
+function nudgeFor(origin: string, e: EventRow, s: SignupRow, link: string): Rendered | null {
+	const reason = nudgeReason(s, e.depositAmount !== null);
+	if (!reason) return null;
+	const now = new Date();
+	return nudgeMail(origin, e, {
+		name: s.name,
+		link,
+		// The signup page's cancel form: cancelling still takes a click there, so a mail scanner
+		// opening links can't cancel anyone.
+		cancelLink: `${link}#cancel`,
+		reason,
+		heldUntil: s.holdUntil && s.holdUntil > now ? s.holdUntil : null,
+		left: seatsLeft(
+			e.capacity,
+			eventSignups(e.id), // a held seat of their own counts as taken
+			now
+		)
+	});
+}
+
 /**
- * The reminder for an unfinished signup: at most one per person and event. Returns false when there
- * is nothing to remind them about, they already had one, or the send failed.
+ * Sends the reminder: at most one per person and event. Returns false when there is nothing to
+ * remind them about, they already had one, or the send failed.
  */
 export async function sendNudge(origin: string, e: EventRow, s: SignupRow): Promise<boolean> {
-	const hasDeposit = e.depositAmount !== null;
-	const reason = nudgeReason(s, hasDeposit);
-	if (!reason || alreadySent(s.id, 'nudge')) return false;
-	const now = new Date();
-	const link = signupLink(origin, e, s);
-	return send(
-		'nudge',
-		e,
-		s,
-		nudgeMail(origin, e, {
-			name: s.name,
-			link,
-			// The signup page's cancel form: cancelling still takes a click there, so a mail scanner
-			// opening links can't cancel anyone.
-			cancelLink: `${link}#cancel`,
-			reason,
-			hasDeposit,
-			seat:
-				signupState(s, now) === 'expired'
-					? 'released'
-					: s.holdUntil && s.holdUntil > now && !s.seatedAt
-						? 'held'
-						: 'saved',
-			holdUntil: s.holdUntil
-		})
-	);
+	const mail = nudgeFor(origin, e, s, signupLink(origin, e, s));
+	if (!mail || alreadySent(s.id, 'nudge')) return false;
+	return send('nudge', e, s, mail);
 }
+
+/** For the admin: this person's reminder, with links that don't open their signup. */
+export const nudgePreview = (origin: string, e: EventRow, s: SignupRow) =>
+	nudgeFor(origin, e, s, `${origin}/events/${e.slug}/signup`);
 
 /** Someone else typed this address at step 1: mail the owner their link. */
 export async function sendResume(origin: string, e: EventRow, s: SignupRow): Promise<void> {

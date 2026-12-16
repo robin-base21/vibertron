@@ -3,12 +3,24 @@ import { eventBySlug, showcaseItems } from '$lib/server/events';
 import { publicSponsors } from '$lib/server/sponsors';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params }) => {
+export const load: PageServerLoad = ({ params, url }) => {
 	const all = publicSponsors();
 	const sponsor = all.find((s) => s.slug === params.slug);
 	if (!sponsor) error(404, 'Sponsor not found');
+	/** For search engines (schema.org): who this page is about, and that these are their pages. */
+	const organization = {
+		'@context': 'https://schema.org',
+		'@type': 'Organization',
+		name: sponsor.name,
+		description: [sponsor.about, sponsor.details].filter(Boolean).join('\n\n') || undefined,
+		url: sponsor.url ?? undefined,
+		logo: sponsor.logo ? url.origin + sponsor.logo : undefined,
+		sameAs: sponsor.socials.length ? sponsor.socials : undefined
+	};
 	return {
 		sponsor,
+		/** JSON safe inside a <script> tag: no "<", so nothing in it can close the tag. */
+		jsonLd: JSON.stringify(organization).replace(/</g, '\\u003c'),
 		/** The projects that won this sponsor's prizes (unless their makers kept them private). */
 		winners: sponsor.events
 			.filter((e) => e.place !== null)

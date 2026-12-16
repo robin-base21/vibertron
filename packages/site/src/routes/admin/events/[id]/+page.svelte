@@ -269,12 +269,22 @@
 					>
 					<span class="text-ink/70">· {remindBreakdown}</span>
 				</p>
-				<button class="btn-ink shrink-0 gap-1.5 py-2 text-sm" disabled={reminding}
-					><Send size={14} />
-					{reminding
-						? 'Sending…'
-						: `Remind ${remindable.length === 1 ? 'them' : `all ${remindable.length}`}`}</button
-				>
+				<div class="flex shrink-0 items-center gap-3">
+					<a
+						class="inline-flex items-center gap-1 underline"
+						href="/admin/events/{data.event.id}/reminder/{remindable[0]!.id}"
+						target="_blank"
+						rel="noopener"
+						title="The email {remindable[0]!
+							.name} would get; the text depends on each person’s seat"><Eye size={14} /> Preview</a
+					>
+					<button class="btn-ink gap-1.5 py-2 text-sm" disabled={reminding}
+						><Send size={14} />
+						{reminding
+							? 'Sending…'
+							: `Remind ${remindable.length === 1 ? 'them' : `all ${remindable.length}`}`}</button
+					>
+				</div>
 			</form>
 		{/if}
 		{#if form?.nudged !== undefined}
@@ -433,6 +443,13 @@
 											class="text-xs underline"
 											title="Email them a reminder to finish (each person gets one)"
 											>Send reminder</button
+										>
+										<a
+											class="ml-1 text-xs text-ink/60 underline"
+											href="/admin/events/{data.event.id}/reminder/{s.id}"
+											target="_blank"
+											rel="noopener"
+											aria-label="Preview the reminder to {s.name}">Preview</a
 										>
 									</form>
 								{/if}

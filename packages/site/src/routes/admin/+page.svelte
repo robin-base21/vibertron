@@ -203,12 +203,22 @@
 							>
 							<span>{@render eventLink(e.id, e.eventName)}</span>
 						</div>
-						{@render act(
-							'remind',
-							e.id,
-							e.count === 1 ? 'Remind' : `Remind all ${e.count}`,
-							`Send a reminder to ${people(e.count)}? Everyone gets only one, ever.`
-						)}
+						<div class="flex items-center gap-3">
+							<a
+								class="underline"
+								href="/admin/events/{e.id}/reminder/{e.firstId}"
+								target="_blank"
+								rel="noopener"
+								title="The email {e.names[0]} would get; the text depends on each person’s seat"
+								>Preview</a
+							>
+							{@render act(
+								'remind',
+								e.id,
+								e.count === 1 ? 'Remind' : `Remind all ${e.count}`,
+								`Send a reminder to ${people(e.count)}? Everyone gets only one, ever.`
+							)}
+						</div>
 					</div>
 				{/snippet}
 			</NeedsGroup>

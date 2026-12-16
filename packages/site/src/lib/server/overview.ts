@@ -174,7 +174,15 @@ export function needsYou(now = new Date()) {
 		reminders: [...byEvent.values()].flatMap(({ e, rows }) => {
 			const people = toRemind(e, rows, now, skip);
 			return people.length
-				? [{ id: e.id, eventName: e.name, count: people.length, names: people.map((s) => s.name) }]
+				? [
+						{
+							id: e.id,
+							eventName: e.name,
+							count: people.length,
+							names: people.map((s) => s.name),
+							firstId: people[0]!.id
+						}
+					]
 				: [];
 		}),
 		failed: failedMails(now).map((m) => ({

@@ -122,8 +122,12 @@ function sponsorPage(slug: string): Page | null {
 	return {
 		title: `${s.name} supports OurBusan.vibe`,
 		description: shorten(
-			[s.about, supported && `${supported}: see what they gave.`].filter(Boolean).join(' ') ||
-				`${s.name} helps make our build afternoons in Busan happen.`,
+			[
+				s.about,
+				s.details ? paragraphs(s.details)[0] : supported && `${supported}: see what they gave.`
+			]
+				.filter(Boolean)
+				.join(' ') || `${s.name} helps make our build afternoons in Busan happen.`,
 			200
 		),
 		card: {

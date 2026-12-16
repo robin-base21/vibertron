@@ -1,0 +1,1 @@
+ALTER TABLE `sponsors` ADD `socials` text DEFAULT '[]' NOT NULL;

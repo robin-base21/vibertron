@@ -1,15 +1,22 @@
 <script lang="ts">
 	import { ArrowUpRight } from '@lucide/svelte';
+	import SocialIcon from '$lib/components/SocialIcon.svelte';
 	import ShowcaseCard from '$lib/components/ShowcaseCard.svelte';
 	import SponsorGifts from '$lib/components/SponsorGifts.svelte';
 	import SponsorLogo from '$lib/components/SponsorLogo.svelte';
-	import { formatMonth, formatShortDate, hostOf } from '$lib/format';
+	import { socialLink } from '$lib/socials';
+	import { formatMonth, formatShortDate, hostOf, paragraphs } from '$lib/format';
 
 	let { data } = $props();
 
 	const s = $derived(data.sponsor);
 	const next = $derived(s.events.find((e) => e.upcoming));
 </script>
+
+<svelte:head>
+	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+	{@html `<script type="application/ld+json">${data.jsonLd}</${'script'}>`}
+</svelte:head>
 
 <section class="border-b-2 border-ink bg-brand">
 	<div class="shell flex flex-col gap-6 py-7 sm:py-10">
@@ -56,10 +63,38 @@
 						>Visit {hostOf(s.url)}<ArrowUpRight size={18} /></a
 					>
 				{/if}
+				{#if s.socials.length}
+					<ul class="flex flex-wrap gap-3">
+						{#each s.socials.map(socialLink) as l (l.url)}
+							<li>
+								<a
+									href={l.url}
+									target="_blank"
+									rel="noopener"
+									aria-label="{s.name} on {l.label}"
+									title={l.label}
+									class="grid size-12 place-items-center rounded-full border-2 border-ink bg-white transition-transform duration-150 hover:-translate-y-0.5"
+									><SocialIcon network={l.network} /></a
+								>
+							</li>
+						{/each}
+					</ul>
+				{/if}
 			</div>
 		</div>
 	</div>
 </section>
+
+{#if s.details}
+	<section class="shell flex flex-col gap-5 pt-14">
+		<h2 class="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">About {s.name}</h2>
+		<div class="flex max-w-3xl flex-col gap-4 text-lg leading-relaxed text-ink/85">
+			{#each paragraphs(s.details) as text, i (i)}
+				<p class="[overflow-wrap:anywhere] whitespace-pre-line">{text}</p>
+			{/each}
+		</div>
+	</section>
+{/if}
 
 {#if s.events.length}
 	<section class="shell flex flex-col gap-5 pt-14">
