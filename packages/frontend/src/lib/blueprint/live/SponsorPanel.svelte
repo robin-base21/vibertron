@@ -46,7 +46,10 @@
 						<img
 							src={current.logo}
 							alt=""
-							class={['max-h-full max-w-full object-contain', current.logoTransparent && 'mono']}
+							class={[
+								'max-w-full object-contain',
+								current.logoTransparent ? 'mono max-h-[4.5em]' : 'max-h-[3.5em]'
+							]}
 						/>
 					</div>
 				{/if}

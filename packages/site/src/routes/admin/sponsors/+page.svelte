@@ -141,7 +141,7 @@
 							class="grid h-16 w-32 shrink-0 place-items-center rounded-xl border-2 border-ink p-2"
 						>
 							{#if s.logo}
-								<img src={s.logo} alt="" class="max-h-full max-w-full object-contain" />
+								<img src={s.logo} alt="" class="max-h-11 max-w-full object-contain" />
 							{:else}
 								<span class="text-xs text-ink/50">No logo</span>
 							{/if}

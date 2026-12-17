@@ -144,7 +144,7 @@
 						<SponsorLogo
 							sponsor={o}
 							decorative
-							class={o.logo ? 'max-h-full max-w-full' : 'text-center text-lg text-wrap'}
+							class={o.logo ? 'max-h-14 max-w-full' : 'text-center text-lg text-wrap'}
 						/>
 					</a>
 				</li>

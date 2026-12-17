@@ -262,7 +262,7 @@
 					>
 						<span class="grid h-24 place-items-center border-b-2 border-ink px-5 py-4">
 							{#if s.logo}
-								<img src={s.logo} alt={s.name} class="max-h-full max-w-full object-contain" />
+								<img src={s.logo} alt={s.name} class="max-h-14 max-w-full object-contain" />
 							{:else}
 								<span class="font-display text-xl">{s.name}</span>
 							{/if}

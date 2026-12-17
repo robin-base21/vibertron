@@ -7,6 +7,7 @@ import { validateAbout } from '$lib/signupForm';
 import { eventBySlug, spotsLeft, startOfToday } from '$lib/server/events';
 import { getsDayBefore } from '$lib/checkin';
 import { ticketOf } from '$lib/server/checkin';
+import { bringOf } from '$lib/server/dayBefore';
 import {
 	PROOF_MAX_BYTES,
 	cancelSignup,
@@ -105,6 +106,8 @@ export const load: PageServerLoad = async ({ params, cookies, url }) => {
 			capacity: event.capacity
 		},
 		form: formOf(event),
+		/** "What to bring", as in the day-before email. */
+		bring: bringOf(event),
 		deposit: depositOf(event),
 		/** Cancel by then to get the deposit back (null: no rule). */
 		refundBy:

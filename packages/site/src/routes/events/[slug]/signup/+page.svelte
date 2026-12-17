@@ -510,14 +510,17 @@
 						{formatDate(event.startsAt)} at {formatTime(event.startsAt)}{#if event.venue},
 							<Venue venue={event.venue} url={event.venueUrl} icon={false} />{/if}.
 					</p>
-					{#if data.form.confirmations.length}
-						<ul class="flex flex-col gap-1 text-sm">
-							{#each data.form.confirmations as c (c.id)}
-								<li class="flex items-center gap-2">
-									<Check size={14} class="text-brand-deep" />{c.label}
-								</li>
-							{/each}
-						</ul>
+					{#if data.bring.length}
+						<div class="flex flex-col gap-1 text-sm">
+							<h3 class="font-semibold">What to bring</h3>
+							<ul class="flex flex-col gap-1">
+								{#each data.bring as item, i (i)}
+									<li class="flex items-start gap-2">
+										<Check size={14} class="mt-0.5 shrink-0 text-brand-deep" />{item}
+									</li>
+								{/each}
+							</ul>
+						</div>
 					{/if}
 					<div class="flex flex-wrap gap-3">
 						{#if data.ticket}
