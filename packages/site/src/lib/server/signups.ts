@@ -31,9 +31,12 @@ export function depositOf(event: EventRow): Deposit {
 	};
 }
 
-/** Is there a deposit step for this signup? (Waitlisted people pay only once a seat opens.) */
-export const needsDeposit = (event: EventRow, s: Pick<SignupRow, 'waitlist'>) =>
-	event.depositAmount !== null && !s.waitlist;
+/**
+ * Is there a deposit step for this signup? Waitlisted people pay only once a seat opens; a seat
+ * the organiser filled on the day is free.
+ */
+export const needsDeposit = (event: EventRow, s: Pick<SignupRow, 'waitlist' | 'filledAt'>) =>
+	event.depositAmount !== null && !s.waitlist && !s.filledAt;
 
 export function eventSignups(eventId: string): SignupRow[] {
 	return db().select().from(signups).where(eq(signups.eventId, eventId)).all();

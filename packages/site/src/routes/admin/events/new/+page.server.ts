@@ -24,6 +24,7 @@ export const load: PageServerLoad = () => ({
 				depositAmount: e.depositAmount,
 				depositInstructions: e.depositInstructions,
 				depositNote: e.depositNote,
+				coupon: e.coupon,
 				proofRequired: e.proofRequired,
 				holdHours: e.holdHours,
 				refundDays: e.refundDays

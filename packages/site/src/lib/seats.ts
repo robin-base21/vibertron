@@ -7,6 +7,8 @@ Seat rules (pure, shared by server and admin UI):
   (holdUntil: the deposit hold of a paid event).
 - Anything else whose hold ran out frees its seat ("expired").
 - Paid wins over everything but a cancellation: an admin checked the money.
+- Filled: the organiser gave an unfinished signup a seat on the day. It holds the seat with nothing
+  owed, whatever step it reached.
 - A cancelled signup never holds a seat.
 */
 
@@ -25,15 +27,26 @@ export interface SeatFields {
 	emailConfirmedAt: Date | null;
 	/** The person cancelled. */
 	cancelledAt?: Date | null;
+	/** Given a seat by the organiser on the day ("fill the event"). */
+	filledAt?: Date | null;
 }
 
 export type SignupState =
-	'cancelled' | 'paid' | 'waitlist' | 'unconfirmed' | 'proof' | 'confirmed' | 'held' | 'expired';
+	| 'cancelled'
+	| 'paid'
+	| 'waitlist'
+	| 'filled'
+	| 'unconfirmed'
+	| 'proof'
+	| 'confirmed'
+	| 'held'
+	| 'expired';
 
 export function signupState(s: SeatFields, now: Date): SignupState {
 	if (s.cancelledAt) return 'cancelled';
 	if (s.paid) return 'paid';
 	if (s.waitlist) return 'waitlist';
+	if (s.filledAt) return 'filled';
 	if (!s.emailConfirmedAt) return s.holdUntil && s.holdUntil > now ? 'unconfirmed' : 'expired';
 	if (s.proofAt) return 'proof';
 	if (s.completedAt || s.seatedAt) return 'confirmed';
@@ -60,6 +73,7 @@ export const STATE_LABEL: Record<SignupState, string> = {
 	cancelled: 'Cancelled',
 	paid: 'Paid',
 	waitlist: 'Waitlist',
+	filled: 'Filled',
 	unconfirmed: 'Email unconfirmed',
 	proof: 'Deposit sent',
 	confirmed: 'Confirmed',

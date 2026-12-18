@@ -37,6 +37,7 @@ const EventFields = z.object({
 	depositAmount: z.string().trim(),
 	depositInstructions: optional(1000),
 	depositNote: optional(500),
+	coupon: optional(80),
 	proofRequired: z.literal('on').optional(),
 	holdHours: z.coerce.number().int().min(1).max(336),
 	refundDays: z
@@ -82,6 +83,7 @@ function toRow(f: z.infer<typeof EventFields>, exceptId?: string) {
 			!f.free && f.depositAmount ? Math.max(1, Math.floor(Number(f.depositAmount))) || null : null,
 		depositInstructions: f.depositInstructions,
 		depositNote: f.depositNote,
+		coupon: f.coupon,
 		proofRequired: !!f.proofRequired,
 		holdHours: f.holdHours,
 		refundDays: f.refundDays,

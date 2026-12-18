@@ -20,7 +20,9 @@ export type MailKind =
 	| 'nudge'
 	| 'daybefore'
 	| 'invite'
-	| 'invitetest';
+	| 'invitetest'
+	| 'filled'
+	| 'fillwait';
 
 export interface Mail {
 	kind: MailKind;

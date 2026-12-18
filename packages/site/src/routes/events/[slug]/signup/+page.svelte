@@ -504,6 +504,8 @@
 							We got your payment screenshot and will confirm it shortly.
 						{:else if signup.state === 'paid'}
 							Your deposit is confirmed.
+						{:else if signup.filled}
+							A seat opened up for you, no deposit needed.
 						{:else if deposit.amount}
 							Bring {won(deposit.amount)} to the door, or send it beforehand.
 						{/if}
@@ -570,9 +572,9 @@
 						name={signup.name}
 						eventName={data.event.name}
 						startsAt={data.event.startsAt}
-						venue={data.event.venue}
 						code={data.ticket.code}
 						svg={data.ticket.svg}
+						coupon={data.ticket.coupon}
 					/>
 					<form method="dialog" class="absolute top-3 right-3">
 						<button class="rounded-full p-2 hover:bg-cream" aria-label="Close"

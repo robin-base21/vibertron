@@ -13,6 +13,8 @@ export function checkinStatus(s: SeatFields, hasDeposit: boolean): CheckinStatus
 	if (s.cancelledAt) return 'cancelled';
 	if (s.paid) return 'ok';
 	if (s.waitlist) return 'waitlist';
+	// Given a seat on the day: nothing owed, email confirmed or not.
+	if (s.filledAt) return 'ok';
 	if (!s.emailConfirmedAt) return 'unconfirmed';
 	if (s.proofAt) return 'ok';
 	if (hasDeposit) return 'unpaid';
@@ -29,6 +31,45 @@ export const CHECKIN_LABEL: Record<CheckinStatus, string> = {
 	unconfirmed: 'Signup not finished',
 	waitlist: 'On the waitlist',
 	cancelled: 'Cancelled'
+};
+
+// ----- coupons -----
+// An event can give everyone whose deposit is marked paid one coupon ("1 free drink"). It is the
+// same QR as the ticket: the coupon scanner uses it up. Filled seats paid nothing, so get none.
+
+export interface CouponFields {
+	paid: boolean;
+	cancelledAt?: Date | null;
+	filledAt?: Date | null;
+	proofAt?: Date | null;
+	couponUsedAt: Date | null;
+}
+
+/** Why someone has no coupon. `proof`: screenshot sent, not marked paid yet (the admin can). */
+export type NoCoupon = 'off' | 'cancelled' | 'filled' | 'proof' | 'unpaid';
+
+export type Coupon =
+	| { status: 'valid'; text: string }
+	| { status: 'used'; text: string; usedAt: Date }
+	| { status: 'none'; why: NoCoupon };
+
+export function couponOf(coupon: string | null | undefined, s: CouponFields): Coupon {
+	const text = coupon?.trim();
+	if (!text) return { status: 'none', why: 'off' };
+	if (s.cancelledAt) return { status: 'none', why: 'cancelled' };
+	if (!s.paid)
+		return { status: 'none', why: s.filledAt ? 'filled' : s.proofAt ? 'proof' : 'unpaid' };
+	return s.couponUsedAt
+		? { status: 'used', text, usedAt: s.couponUsedAt }
+		: { status: 'valid', text };
+}
+
+export const NO_COUPON_LABEL: Record<NoCoupon, string> = {
+	off: 'This event has no coupons',
+	cancelled: 'Signup cancelled',
+	filled: 'Filled seat: no deposit paid',
+	proof: 'Deposit screenshot sent, not marked paid yet',
+	unpaid: 'Deposit not paid'
 };
 
 // No 0/O, 1/I/L: the code is also read aloud or typed at the door.

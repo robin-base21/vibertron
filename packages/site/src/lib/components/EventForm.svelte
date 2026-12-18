@@ -24,6 +24,7 @@
 			depositAmount: number | null;
 			depositInstructions: string | null;
 			depositNote: string | null;
+			coupon?: string | null;
 			proofRequired: boolean;
 			holdHours: number;
 			refundDays?: number | null;
@@ -364,6 +365,20 @@
 					defaultValue={event?.depositNote ?? ''}
 				/>
 				<span class={hint}>E.g. returned at the door, or swap it for a drink and a snack.</span>
+			</label>
+			<label class="{field} sm:col-span-2">
+				Coupon for a paid deposit
+				<input
+					class="field"
+					name="coupon"
+					maxlength="80"
+					placeholder="No coupon"
+					defaultValue={event?.coupon ?? ''}
+				/>
+				<span class={hint}
+					>E.g. “1 free drink”. Everyone marked paid gets it once on their ticket, and the coupon
+					scanner uses it up. Filled seats don’t get one. Empty: no coupons.</span
+				>
 			</label>
 			<label class={field}>
 				Refund if cancelled, days before

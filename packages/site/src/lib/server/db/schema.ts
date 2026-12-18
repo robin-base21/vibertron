@@ -42,6 +42,11 @@ export const events = sqliteTable('events', {
 	refundDays: integer('refund_days'),
 	/** "What to bring", one item per line, for the day-before email. */
 	bring: text('bring'),
+	/** What a paid deposit gets at the event ("1 free drink"), used once; null: no coupons. */
+	coupon: text('coupon'),
+	/** The organiser's own words in the "fill the event" emails, kept for the next fill. */
+	fillSeatText: text('fill_seat_text'),
+	fillWaitText: text('fill_wait_text'),
 	/** Send the day-before email (10:00 the day before) to everyone with a seat. */
 	dayBeforeMail: integer('day_before_mail', { mode: 'boolean' }).notNull().default(true),
 	/** Hours a seat stays held after step 1 without a finished signup (deposit proof). */
@@ -104,6 +109,10 @@ export const signups = sqliteTable(
 		paidAt: integer('paid_at', { mode: 'timestamp_ms' }),
 		/** Shown as a QR in the day-before email and scanned at the door (not the resume token). */
 		checkinCode: text('checkin_code'),
+		/** Given a seat by the organiser on the day ("fill the event"): no deposit, no coupon. */
+		filledAt: integer('filled_at', { mode: 'timestamp_ms' }),
+		/** The coupon (events.coupon) was scanned and used. */
+		couponUsedAt: integer('coupon_used_at', { mode: 'timestamp_ms' }),
 		/** Scanned (or ticked) in at the venue. */
 		checkedInAt: integer('checked_in_at', { mode: 'timestamp_ms' }),
 		createdAt: createdAt()

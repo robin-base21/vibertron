@@ -13,5 +13,7 @@ export const MAIL_LABEL: Record<string, string> = {
 	nudge: 'Signup reminder',
 	daybefore: 'Day-before email',
 	invite: 'Invite',
-	invitetest: 'Invite (test)'
+	invitetest: 'Invite (test)',
+	filled: 'Seat on the day',
+	fillwait: 'Waitlist on the day'
 };

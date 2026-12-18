@@ -9,6 +9,7 @@
 		Image,
 		ScanLine,
 		Send,
+		Ticket,
 		Sparkles,
 		Trash2,
 		Upload
@@ -16,6 +17,7 @@
 	import EventInvites from '$lib/components/EventInvites.svelte';
 	import EventSponsors from '$lib/components/EventSponsors.svelte';
 	import EventForm from '$lib/components/EventForm.svelte';
+	import FillEvent from '$lib/components/FillEvent.svelte';
 	import ReviewEditor from '$lib/components/ReviewEditor.svelte';
 	import { formatDate, formatTime } from '$lib/format';
 	import { NUDGE_LABEL, type NudgeReason } from '$lib/nudge';
@@ -31,7 +33,7 @@
 	const cancelled = $derived(data.signups.filter((s) => s.state === 'cancelled'));
 	const seated = $derived(
 		data.signups.filter((s) =>
-			['paid', 'proof', 'confirmed', 'held', 'unconfirmed'].includes(s.state)
+			['paid', 'proof', 'confirmed', 'filled', 'held', 'unconfirmed'].includes(s.state)
 		).length
 	);
 	const paid = $derived(data.signups.filter((s) => s.paid).length);
@@ -54,15 +56,17 @@
 
 	/** What to show for an unfinished signup: how far it got. */
 	const detail = (s: (typeof data.signups)[number]) =>
-		s.state === 'unconfirmed'
-			? `Waiting for the email link, held until ${stamp(s.holdUntil!)}`
-			: s.state === 'held'
-				? `${STEP[s.step] ?? ''}, held until ${stamp(s.holdUntil!)}`
-				: s.state === 'expired'
-					? STEP[s.step]
-					: s.state === 'confirmed' && !s.completed
-						? `Seat saved, ${(STEP[s.step] ?? '').toLowerCase()}`
-						: null;
+		s.state === 'filled'
+			? 'Seat given on the day, nothing owed'
+			: s.state === 'unconfirmed'
+				? `Waiting for the email link, held until ${stamp(s.holdUntil!)}`
+				: s.state === 'held'
+					? `${STEP[s.step] ?? ''}, held until ${stamp(s.holdUntil!)}`
+					: s.state === 'expired'
+						? STEP[s.step]
+						: s.state === 'confirmed' && !s.completed
+							? `Seat saved, ${(STEP[s.step] ?? '').toLowerCase()}`
+							: null;
 
 	const tone: Record<SignupState, string> = {
 		cancelled: 'bg-white text-ink/45 line-through',
@@ -72,6 +76,7 @@
 		held: 'bg-white',
 		unconfirmed: 'bg-white text-ink/70 border-dashed',
 		waitlist: 'bg-cream',
+		filled: 'bg-blush border-dashed',
 		expired: 'bg-white text-ink/50'
 	};
 
@@ -288,6 +293,30 @@
 				</div>
 			</form>
 		{/if}
+		{#if data.fill.open && (data.fill.candidates.length || form?.filled)}
+			<FillEvent
+				eventId={data.event.id}
+				people={data.signups.filter((s) => data.fill.candidates.includes(s.id))}
+				capacity={data.event.capacity}
+				{seated}
+				texts={data.fill.texts}
+			/>
+		{/if}
+		{#if form?.filled}
+			{@const f = form.filled}
+			<p class={['text-sm font-medium', f.failed && 'text-brand-deep']} role="status">
+				{[
+					f.seated && `${f.seated} ${f.seated === 1 ? 'person' : 'people'} got a seat.`,
+					f.waitlisted && `${f.waitlisted} went on the waitlist.`,
+					f.failed && `${f.failed} ${f.failed === 1 ? 'email' : 'emails'} failed (see Emails).`
+				]
+					.filter(Boolean)
+					.join(' ')}
+			</p>
+		{/if}
+		{#if form?.fillError}
+			<p class="text-sm font-medium text-brand-deep" role="alert">{form.fillError}</p>
+		{/if}
 		{#if form?.nudged !== undefined}
 			<p class="text-sm font-medium" role="status">
 				{form.nudged
@@ -433,6 +462,11 @@
 								{#if s.checkedInAt}
 									<span class="mt-1 inline-flex items-center gap-1 text-xs font-semibold"
 										><Check size={12} /> Checked in {formatTime(s.checkedInAt)}</span
+									>
+								{/if}
+								{#if s.couponUsedAt}
+									<span class="mt-1 inline-flex items-center gap-1 text-xs font-semibold"
+										><Ticket size={12} /> Coupon used {formatTime(s.couponUsedAt)}</span
 									>
 								{/if}
 								{#if s.nudgedAt}

@@ -77,3 +77,21 @@ describe('nudgeSeats', () => {
 		}
 	});
 });
+
+test('no reminder for a filled seat', () => {
+	expect(
+		nudgeReason(
+			{
+				waitlist: false,
+				paid: false,
+				completedAt: null,
+				proofAt: null,
+				holdUntil: null,
+				emailConfirmedAt: null,
+				filledAt: new Date(),
+				step: 2
+			},
+			true
+		)
+	).toBeNull();
+});

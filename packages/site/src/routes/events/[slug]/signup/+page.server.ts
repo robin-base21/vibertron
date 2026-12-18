@@ -63,7 +63,13 @@ function stepToShow(steps: Step[], signup: SignupRow | null, requested: string |
 		(s) => s === 'contact' || STEP_NUMBER[s as Exclude<Step, 'done'>] <= signup.step
 	);
 	if (requested && (reached as string[]).includes(requested)) return requested as Step;
-	if (signup.completedAt || signup.paid || (signup.waitlist && signup.step >= 4)) return 'done';
+	if (
+		signup.completedAt ||
+		signup.paid ||
+		(signup.filledAt && !signup.waitlist) ||
+		(signup.waitlist && signup.step >= 4)
+	)
+		return 'done';
 	return reached.at(-1) ?? 'contact';
 }
 
@@ -83,7 +89,8 @@ export const load: PageServerLoad = async ({ params, cookies, url }) => {
 	}
 
 	let signup = currentSignup(cookies, event.id);
-	if (signup && !signup.completedAt && !signup.paid) signup = refreshHold(event, signup);
+	if (signup && !signup.completedAt && !signup.paid && !signup.filledAt)
+		signup = refreshHold(event, signup);
 	if (!signup && (!event.signupOpen || results)) redirect(303, `/events/${event.slug}`);
 
 	const steps = stepsFor(event, signup);
@@ -92,7 +99,7 @@ export const load: PageServerLoad = async ({ params, cookies, url }) => {
 	const over = !!results || (event.endsAt ?? event.startsAt ?? now) < startOfToday();
 	const ticket =
 		signup && !over && getsDayBefore(signup, event.depositAmount !== null)
-			? ticketOf(url.origin, signup)
+			? ticketOf(url.origin, event, signup)
 			: null;
 	return {
 		ticket,
@@ -130,7 +137,9 @@ export const load: PageServerLoad = async ({ params, cookies, url }) => {
 			waitlist: signup.waitlist,
 			state: signupState(signup, now),
 			holdUntil: signup.holdUntil,
-			emailConfirmed: !!signup.emailConfirmedAt,
+			// A seat filled by the organiser needs no confirmation.
+			emailConfirmed: !!signup.emailConfirmedAt || (!!signup.filledAt && !signup.waitlist),
+			filled: !!signup.filledAt && !signup.waitlist,
 			paid: signup.paid || !!signup.proofAt,
 			refundDue: signup.refundDue,
 			hasProof: !!signup.proofRef

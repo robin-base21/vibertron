@@ -12,7 +12,7 @@ export interface NudgeFields extends SeatFields {
 
 /** What an unfinished signup still needs; null: nothing to remind them about. */
 export function nudgeReason(s: NudgeFields, hasDeposit: boolean): NudgeReason | null {
-	if (s.cancelledAt || s.paid || s.waitlist || s.proofAt) return null;
+	if (s.cancelledAt || s.paid || s.waitlist || s.proofAt || s.filledAt) return null;
 	if (!s.emailConfirmedAt) return 'confirm';
 	// A free event saves the seat once the email is confirmed: they are in, so leave them alone.
 	if (s.completedAt || s.seatedAt) return null;

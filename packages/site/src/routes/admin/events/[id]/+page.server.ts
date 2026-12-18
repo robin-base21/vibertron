@@ -44,6 +44,8 @@ import {
 } from '$lib/server/flyers';
 import { sendDoneIfReady, sendNudge, sendPromoted, signupLink } from '$lib/server/signupMail';
 import { nudgeMany, setPaid, setRefunded } from '$lib/server/signupAdmin';
+import { FILL_TEXT_MAX } from '$lib/fill';
+import { fillCandidates, fillSeats, fillTexts, sendFillMails } from '$lib/server/fill';
 import { confirmEmail, eventSignups, formOf, parseAnswers, promote } from '$lib/server/signups';
 import {
 	PRIZE_PLACES,
@@ -120,6 +122,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 				nudge: nudgeReason(s, hasDeposit),
 				nudgedAt: nudged.get(s.id) ?? null,
 				checkedInAt: s.checkedInAt,
+				couponUsedAt: s.couponUsedAt,
 				/** Link the organiser can send so the person continues their signup (e.g. after leaving the waitlist). */
 				resumeUrl: signupLink(url.origin, event, s)
 			})),
@@ -156,6 +159,12 @@ export const load: PageServerLoad = async ({ params, url }) => {
 				sent: recipients.filter((s) => sent.has(s.id)).length
 			};
 		})(),
+		/** Filling the event with unfinished signups: until the event is over. */
+		fill: {
+			open: !(event.endsAt ?? event.startsAt) || (event.endsAt ?? event.startsAt)! > now,
+			candidates: fillCandidates(eventSignups(event.id), now).map((s) => s.id),
+			texts: fillTexts(event)
+		},
 		/** Reminders for unfinished signups: while signup is open and the event is ahead. */
 		canNudge: canNudge(event, now),
 		ai: aiConfigured(),
@@ -182,6 +191,17 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		allSponsors: allSponsors().map((s) => ({ id: s.id, name: s.name }))
 	};
 };
+
+const FillText = z
+	.string()
+	.trim()
+	.min(1, 'Write something in both emails')
+	.max(FILL_TEXT_MAX, `Keep each email under ${FILL_TEXT_MAX} characters`);
+const FillForm = z.object({
+	ids: z.array(z.string().max(100)).min(1, 'Pick at least one person').max(500),
+	seat: FillText,
+	wait: FillText
+});
 
 async function signupOf(request: Request, eventId: string) {
 	const id = String((await request.formData()).get('id') ?? '');
@@ -265,6 +285,38 @@ export const actions: Actions = {
 		if (!event.startsAt || event.startsAt <= new Date())
 			return fail(400, { dayBeforeError: 'The event has already started' });
 		return { dayBeforeSent: await sendDayBeforeAll(url.origin, event) };
+	},
+	/**
+	 * Fill the event: the picked unfinished signups get the free seats (earliest first), the rest
+	 * the waitlist, and everyone an email with the organiser's words (kept for the next fill).
+	 */
+	fill: async ({ request, params, url }) => {
+		const event = loadEvent(params.id);
+		const data = await request.formData();
+		const parsed = FillForm.safeParse({
+			ids: data.getAll('id').map(String),
+			seat: String(data.get('seatText') ?? ''),
+			wait: String(data.get('waitText') ?? '')
+		});
+		if (!parsed.success)
+			return fail(400, { fillError: parsed.error.issues[0]?.message ?? 'Check the form' });
+		const texts = parsed.data;
+		db()
+			.update(events)
+			.set({ fillSeatText: texts.seat, fillWaitText: texts.wait })
+			.where(eq(events.id, event.id))
+			.run();
+		const filled = fillSeats(event, texts.ids);
+		if (!filled.seated.length && !filled.waitlisted.length)
+			return fail(400, { fillError: 'Those signups were finished or changed in the meantime' });
+		const sent = await sendFillMails(url.origin, event, filled, texts);
+		return {
+			filled: {
+				seated: filled.seated.length,
+				waitlisted: filled.waitlisted.length,
+				failed: filled.seated.length + filled.waitlisted.length - sent
+			}
+		};
 	},
 	/** Email this event to the subscriber list. */
 	announce: async ({ params, url }) => {

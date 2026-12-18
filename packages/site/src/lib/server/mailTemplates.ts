@@ -142,14 +142,15 @@ export function render(
 	};
 }
 
-function eventDetails(origin: string, e: EventRow): Block {
+/** `price: false`: leave out the price (a seat that costs them nothing). */
+function eventDetails(origin: string, e: EventRow, o: { price?: boolean } = {}): Block {
 	const rows: [string, string, string?][] = [['Event', e.name, `${origin}/events/${e.slug}`]];
 	rows.push([
 		'When',
 		`${formatDate(e.startsAt)}${e.startsAt ? `, ${formatTime(e.startsAt)}` : ''}${e.endsAt ? ` – ${formatTime(e.endsAt)}` : ''}`
 	]);
 	if (e.venue) rows.push(['Where', e.venue, e.venueUrl ?? undefined]);
-	if (e.priceNote) rows.push(['Price', e.priceNote]);
+	if (e.priceNote && o.price !== false) rows.push(['Price', e.priceNote]);
 	return { details: rows };
 }
 
@@ -253,6 +254,8 @@ export function dayBeforeMail(
 		qrSrc: string;
 		code: string;
 		bring: string[];
+		/** Their coupon (a paid deposit), if the event has one. */
+		coupon?: string | null;
 	}
 ): Rendered {
 	return render(origin, `See you tomorrow: ${e.name}`, `See you tomorrow, ${o.name}!`, [
@@ -262,6 +265,9 @@ export function dayBeforeMail(
 		{ h: 'Your check-in code' },
 		{ p: 'Show this at the door and we’ll check you in.' },
 		{ qr: { src: o.qrSrc, code: o.code, alt: `Check-in QR code ${o.code}` } },
+		...(o.coupon
+			? [{ p: `Your ticket also has a coupon: ${o.coupon}. Show the same QR code to use it.` }]
+			: []),
 		{ button: { label: 'Show my ticket', href: o.ticketLink } },
 		{
 			link: {
@@ -269,6 +275,61 @@ export function dayBeforeMail(
 				label: 'Cancel your signup',
 				href: o.cancelLink,
 				after: 'so someone on the waitlist gets your seat.'
+			}
+		}
+	]);
+}
+
+/**
+ * Filling the event on the day: an unfinished signup gets a seat, with nothing to confirm or pay.
+ * `note`: the organiser's own words (paragraphs).
+ */
+export function filledMail(
+	origin: string,
+	e: EventRow,
+	o: {
+		name: string;
+		note: string;
+		ticketLink: string;
+		cancelLink: string;
+		qrSrc: string;
+		code: string;
+		bring: string[];
+	}
+): Rendered {
+	return render(origin, `Your seat at ${e.name}`, `You’re in, ${o.name}!`, [
+		...paragraphs(o.note).map((p) => ({ p })),
+		eventDetails(origin, e, { price: false }),
+		...(o.bring.length ? [{ h: 'What to bring' }, { list: o.bring }] : []),
+		{ h: 'Your check-in code' },
+		{ qr: { src: o.qrSrc, code: o.code, alt: `Check-in QR code ${o.code}` } },
+		{ button: { label: 'Show my ticket', href: o.ticketLink } },
+		{
+			link: {
+				before: 'Can’t make it?',
+				label: 'Cancel your seat',
+				href: o.cancelLink,
+				after: 'so someone else can have it.'
+			}
+		}
+	]);
+}
+
+/** Filling the event on the day: picked, but no seat left. `note`: the organiser's own words. */
+export function fillWaitMail(
+	origin: string,
+	e: EventRow,
+	o: { name: string; note: string; cancelLink: string }
+): Rendered {
+	return render(origin, `You’re on the waitlist: ${e.name}`, `You’re on the waitlist, ${o.name}`, [
+		...paragraphs(o.note).map((p) => ({ p })),
+		eventDetails(origin, e, { price: false }),
+		{
+			link: {
+				before: 'Can’t come?',
+				label: 'Cancel your signup',
+				href: o.cancelLink,
+				after: 'so we know not to wait for you.'
 			}
 		}
 	]);

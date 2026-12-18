@@ -1,11 +1,19 @@
 import { error, fail } from '@sveltejs/kit';
 import { codeFrom } from '$lib/checkin';
 import { isAdmin } from '$lib/server/admin';
-import { attendeeOf, checkIn, signupByCode, ticketOf, undoCheckIn } from '$lib/server/checkin';
+import {
+	attendeeOf,
+	checkIn,
+	signupByCode,
+	ticketOf,
+	undoCheckIn,
+	undoCoupon,
+	useCoupon
+} from '$lib/server/checkin';
 import type { Actions, PageServerLoad } from './$types';
 
-// What the check-in QR opens. An admin (scanning with the phone's own camera) gets the person and a
-// check-in button; anyone else sees the ticket.
+// What the check-in QR opens. An admin (scanning with the phone's own camera) gets the person, a
+// check-in button and their coupon; anyone else sees the ticket.
 
 function find(raw: string) {
 	const code = codeFrom(raw);
@@ -25,7 +33,7 @@ export const load: PageServerLoad = ({ params, cookies, url }) => {
 		...base,
 		admin: false as const,
 		name: signup.name,
-		ticket: ticketOf(url.origin, signup)
+		ticket: ticketOf(url.origin, event, signup)
 	};
 };
 
@@ -40,6 +48,20 @@ export const actions: Actions = {
 	undo: ({ params, cookies }) => {
 		if (!isAdmin(cookies)) return fail(403, { error: 'Sign in as an admin to check people in' });
 		undoCheckIn(find(params.code).signup);
+		return { error: null };
+	},
+	/** Uses up the coupon (`markPaid`: a deposit screenshot checked at the door is marked paid first). */
+	coupon: async ({ params, cookies, request }) => {
+		if (!isAdmin(cookies)) return fail(403, { error: 'Sign in as an admin to use coupons' });
+		const { signup, event } = find(params.code);
+		const markPaid = (await request.formData()).get('markPaid') === '1';
+		if (!useCoupon(event, signup, markPaid).used)
+			return fail(400, { error: 'The coupon was already used or isn’t valid' });
+		return { error: null };
+	},
+	uncoupon: ({ params, cookies }) => {
+		if (!isAdmin(cookies)) return fail(403, { error: 'Sign in as an admin to use coupons' });
+		undoCoupon(find(params.code).signup);
 		return { error: null };
 	}
 };

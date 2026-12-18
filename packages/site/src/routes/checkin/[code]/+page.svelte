@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { Check, ScanLine, Undo2 } from '@lucide/svelte';
+	import { Check, ScanLine, Ticket, Undo2 } from '@lucide/svelte';
 	import TicketCard from '$lib/components/TicketCard.svelte';
 	import { formatTime } from '$lib/format';
 
@@ -47,6 +47,32 @@
 				>
 			</form>
 		{/if}
+		{#if a.coupon.status !== 'none' || a.coupon.why === 'proof'}
+			<div class="flex flex-col gap-3 rounded-2xl border-2 border-ink p-5">
+				<p class="flex items-center gap-2 font-semibold">
+					<Ticket size={18} />
+					{#if a.coupon.status === 'none'}Coupon{:else}{a.coupon.text}{/if}
+				</p>
+				{#if a.coupon.status === 'used'}
+					<p class="text-ink/75">Used at {formatTime(a.coupon.usedAt)}.</p>
+					<form method="POST" action="?/uncoupon" use:enhance>
+						<button class="btn-line w-full gap-2"><Undo2 size={18} /> Undo coupon</button>
+					</form>
+				{:else if a.coupon.status === 'valid'}
+					<form method="POST" action="?/coupon" use:enhance>
+						<button class="btn-brand w-full gap-2"><Ticket size={18} /> Use coupon</button>
+					</form>
+				{:else}
+					<p class="text-ink/75">{a.couponLabel}.</p>
+					<form method="POST" action="?/coupon" use:enhance>
+						<input type="hidden" name="markPaid" value="1" />
+						<button class="btn-line w-full gap-2"
+							><Ticket size={18} /> Mark paid and use coupon</button
+						>
+					</form>
+				{/if}
+			</div>
+		{/if}
 		<a
 			class="inline-flex items-center gap-2 self-center text-sm underline"
 			href="/admin/events/{data.event.id}/checkin"><ScanLine size={16} /> Open the scanner</a
@@ -56,9 +82,9 @@
 			name={data.name}
 			eventName={data.event.name}
 			startsAt={data.event.startsAt}
-			venue={data.event.venue}
 			code={data.ticket.code}
 			svg={data.ticket.svg}
+			coupon={data.ticket.coupon}
 		/>
 	{/if}
 </section>

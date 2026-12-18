@@ -1,5 +1,12 @@
 import { and, eq, gt, isNotNull } from 'drizzle-orm';
-import { bringFromForm, bringItems, formatCode, getsDayBefore, newCheckinCode } from '$lib/checkin';
+import {
+	bringFromForm,
+	bringItems,
+	couponOf,
+	formatCode,
+	getsDayBefore,
+	newCheckinCode
+} from '$lib/checkin';
 import { fromLocalInput, toLocalInput } from '$lib/time';
 import { db } from './db';
 import { events, signups } from './db/schema';
@@ -47,6 +54,13 @@ export function ensureCheckinCode(s: SignupRow): string {
 
 export const hasDeposit = (e: EventRow) => e.depositAmount !== null;
 
+/**
+ * Gets the day-before email: a seat with nothing owed. A seat filled on the day doesn't: its own
+ * email already had the ticket.
+ */
+const wantsDayBefore = (e: EventRow, s: SignupRow) =>
+	getsDayBefore(s, hasDeposit(e)) && !s.filledAt;
+
 /** Everyone who gets (or got) the day-before email. */
 export const dayBeforeRecipients = (e: EventRow) =>
 	db()
@@ -54,13 +68,14 @@ export const dayBeforeRecipients = (e: EventRow) =>
 		.from(signups)
 		.where(eq(signups.eventId, e.id))
 		.all()
-		.filter((s) => getsDayBefore(s, hasDeposit(e)));
+		.filter((s) => wantsDayBefore(e, s));
 
 /** Sends it to one signup unless they don't qualify or already got it. */
 export async function sendDayBefore(origin: string, e: EventRow, s: SignupRow): Promise<boolean> {
-	if (!getsDayBefore(s, hasDeposit(e)) || alreadySent(s.id, 'daybefore')) return false;
+	if (!wantsDayBefore(e, s) || alreadySent(s.id, 'daybefore')) return false;
 	const code = ensureCheckinCode(s);
 	const link = signupLink(origin, e, s);
+	const coupon = couponOf(e.coupon, s);
 	return sendMail({
 		kind: 'daybefore',
 		to: s.email,
@@ -72,7 +87,8 @@ export async function sendDayBefore(origin: string, e: EventRow, s: SignupRow): 
 			cancelLink: `${link}#cancel`,
 			qrSrc: qrUrl(origin, code),
 			code: formatCode(code),
-			bring: bringOf(e)
+			bring: bringOf(e),
+			coupon: coupon.status === 'valid' ? coupon.text : null
 		})
 	});
 }
@@ -99,7 +115,9 @@ export function dayBeforePreview(origin: string, e: EventRow) {
 		cancelLink: `${origin}/events/${e.slug}/signup#cancel`,
 		qrSrc: s ? qrUrl(origin, code) : `${origin}/checkin/preview/qr.gif`,
 		code: formatCode(code),
-		bring: bringOf(e)
+		bring: bringOf(e),
+		// As a paid attendee would see it.
+		coupon: e.coupon?.trim() || null
 	});
 }
 

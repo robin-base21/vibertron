@@ -66,3 +66,11 @@ test('a cancelled signup frees its seat, whatever else it had', () => {
 	expect(holdsSeat(gone, now)).toBe(false);
 	expect(seatsLeft(1, [gone], now)).toBe(1);
 });
+
+test('a filled seat holds whatever step it reached', () => {
+	const filled = { ...base, emailConfirmedAt: null, holdUntil: earlier, filledAt: earlier };
+	expect(signupState(filled, now)).toBe('filled');
+	expect(holdsSeat(filled, now)).toBe(true);
+	expect(signupState({ ...filled, paid: true }, now)).toBe('paid');
+	expect(signupState({ ...filled, cancelledAt: now }, now)).toBe('cancelled');
+});

@@ -17,5 +17,14 @@ export const load: PageServerLoad = ({ params }) => {
 		// Cancelled signups only matter when someone shows up with an old ticket: the scan says so.
 		.filter((a) => a.status !== 'cancelled')
 		.sort((a, b) => a.name.localeCompare(b.name));
-	return { event: { id: event.id, name: event.name, startsAt: event.startsAt }, people };
+	return {
+		event: {
+			id: event.id,
+			name: event.name,
+			startsAt: event.startsAt,
+			/** The coupon of a paid deposit; null: no coupon scanner. */
+			coupon: event.coupon?.trim() || null
+		},
+		people
+	};
 };
