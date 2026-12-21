@@ -702,9 +702,9 @@
 					shows.
 				</p>
 
-				<fieldset class="flex flex-col gap-2">
+				<fieldset class="flex min-w-0 flex-col gap-2">
 					<legend class="mb-2 text-sm font-medium">Start from</legend>
-					<div class="flex gap-3 overflow-x-auto pb-2">
+					<div class="-m-1 flex gap-3 overflow-x-auto p-1 pb-3">
 						{#snippet choice(value: string, label: string, sub: string)}
 							<label
 								class="flex w-32 shrink-0 cursor-pointer flex-col overflow-hidden rounded-xl border-2 border-ink bg-white text-xs has-[:checked]:ring-4 has-[:checked]:ring-brand"
