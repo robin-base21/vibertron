@@ -42,12 +42,16 @@ export const events = sqliteTable('events', {
 	durationMin: integer('duration_min'),
 	startedAt: integer('started_at', { mode: 'timestamp_ms' }),
 	endsAt: integer('ends_at', { mode: 'timestamp_ms' }),
+	/** Set while a live event's clock is paused. */
+	pausedAt: integer('paused_at', { mode: 'timestamp_ms' }),
 	joinSecret: text('join_secret').notNull(),
 	/** Team assignment seed, stored at launch so results are reproducible. */
 	seed: integer('seed'),
 	votingPhase: text('voting_phase', { enum: ['none', 'group', 'pitch', 'results'] })
 		.notNull()
 		.default('none'),
+	/** The team round closes by itself when all ballots are in; off after a manager reopened it. */
+	groupAutoClose: integer('group_auto_close', { mode: 'boolean' }).notNull().default(true),
 	/** Last successful "Publish to site". */
 	publishedToSiteAt: integer('published_to_site_at', { mode: 'timestamp_ms' }),
 	createdAt: createdAt()
@@ -81,6 +85,8 @@ export const participants = sqliteTable(
 		friendCode: text('friend_code').notNull(),
 		/** pending: joined after launch, waiting for a manager or admin. */
 		status: text('status', { enum: ['active', 'pending', 'rejected'] }).notNull().default('active'),
+		/** Let in after the team round opened: no ballot in that round. */
+		skipsGroupVote: integer('skips_group_vote', { mode: 'boolean' }).notNull().default(false),
 		lastMessageAt: integer('last_message_at', { mode: 'timestamp_ms' }),
 		joinedAt: integer('joined_at', { mode: 'timestamp_ms' })
 			.notNull()

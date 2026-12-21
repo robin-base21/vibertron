@@ -13,13 +13,16 @@ import {
 	LaunchBody,
 	LaunchPreviewBody,
 	LoginBody,
+	ManagerProjectBody,
 	MessageBody,
 	ModerateBody,
 	PairBody,
 	ProjectBody,
+	RenameBody,
 	SaveBlueprintBody,
 	ShowcaseBody,
 	TeamMoveBody,
+	TimeBody,
 	UpdateEventBody,
 	UpdateInviteBody,
 	UpdateUserBody,
@@ -87,6 +90,16 @@ export const events = {
 		api<{ participants: ParticipantDTO[] }>(`/api/events/${e(id)}/participants`, { fetch }),
 	removeParticipant: (id: string, pid: string) =>
 		api<Ok>(`/api/events/${e(id)}/participants/${e(pid)}`, { method: 'DELETE' }),
+	rename: (id: string, pid: string, body: In<typeof RenameBody>) =>
+		api<{ participant: ParticipantDTO }>(`/api/events/${e(id)}/participants/${e(pid)}`, {
+			method: 'PATCH',
+			body: RenameBody.parse(body)
+		}),
+	saveProject: (id: string, pid: string, body: In<typeof ManagerProjectBody>) =>
+		api<{ project: ProjectDTO }>(`/api/events/${e(id)}/participants/${e(pid)}/project`, {
+			method: 'PUT',
+			body: ManagerProjectBody.parse(body)
+		}),
 	publish: (id: string) =>
 		api<{ event: EventDTO }>(`/api/events/${e(id)}/publish`, { method: 'POST' }),
 	approve: (id: string, pid: string, body: In<typeof ApproveBody>) =>
@@ -209,6 +222,10 @@ export const launch = {
 		}),
 	end: (eventId: string) =>
 		api<{ event: EventDTO }>(`/api/events/${e(eventId)}/end`, { method: 'POST' }),
+	time: (eventId: string, body: In<typeof TimeBody>) =>
+		api<{ event: EventDTO }>(`/api/events/${e(eventId)}/time`, { body: TimeBody.parse(body) }),
+	undo: (eventId: string) =>
+		api<{ event: EventDTO }>(`/api/events/${e(eventId)}/undo-launch`, { method: 'POST' }),
 	moderate: (messageId: string, body: In<typeof ModerateBody>) =>
 		api<{ message: MessageDTO }>(`/api/messages/${e(messageId)}`, {
 			method: 'PATCH',

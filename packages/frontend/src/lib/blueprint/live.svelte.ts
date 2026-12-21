@@ -1,4 +1,10 @@
-import type { LiveSnapshotDTO, MessageDTO, ServerEvent, TeamDTO } from 'common';
+import {
+	timeLeft,
+	type LiveSnapshotDTO,
+	type MessageDTO,
+	type ServerEvent,
+	type TeamDTO
+} from 'common';
 import { upsertProject, withVoting } from './live/voting';
 import { live } from '$lib/api';
 import { wsStore } from '$lib/stores/websocket.svelte';
@@ -74,6 +80,9 @@ export class LiveEvent {
 			case 'event.updated':
 				if (this.#mine(e.event.id)) this.#patch({ event: e.event });
 				return;
+			case 'event.refresh':
+				if (this.#mine(e.eventId)) this.refresh();
+				return;
 			case 'blueprint.updated':
 				if (this.#mine(e.eventId)) this.#patch({ blueprint: e.blueprint });
 				return;
@@ -139,6 +148,6 @@ export function livePhase(
 	if (!snapshot) return error ? 'missing' : 'loading';
 	const ev = snapshot.event;
 	if (ev.status === 'ended') return 'ended';
-	if (ev.status === 'live') return ev.endsAt !== null && ev.endsAt <= now ? 'ended' : 'live';
+	if (ev.status === 'live') return (timeLeft(ev, now) ?? 1) <= 0 ? 'ended' : 'live';
 	return 'pre';
 }

@@ -43,6 +43,13 @@
       "when": 1795418840089,
       "tag": "0005_ancient_thunderball",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797832452671,
+      "tag": "0006_admin_flexibility",
+      "breakpoints": true
     }
   ]
 }

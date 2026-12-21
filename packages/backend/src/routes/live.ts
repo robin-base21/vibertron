@@ -24,9 +24,11 @@ export function liveRoutes(app: App): Routes {
 					.innerJoin(participants, eq(participants.id, teamMembers.participantId))
 					.where(and(eq(teamMembers.teamId, team.id), eq(participants.userId, user.id)))
 					.get();
-				if (!member) throw forbidden('Only team members can set the codename');
 				const event = db.select().from(events).where(eq(events.id, team.eventId)).get()!;
-				if (event.status !== 'live') throw conflict('Codenames can only be set while the event is live');
+				const manager = canManage(user, event);
+				if (!member && !manager) throw forbidden('Only team members can set the codename');
+				// Managers can correct a codename at any stage.
+				if (event.status !== 'live' && !manager) throw conflict('Codenames can only be set while the event is live');
 				const clash = db
 					.select({ id: teams.id })
 					.from(teams)

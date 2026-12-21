@@ -1,4 +1,4 @@
-import { attendee } from '$lib/api';
+import { ApiError, attendee, live } from '$lib/api';
 import { handleError } from '$lib/stores/toast.svelte';
 import { wsStore } from '$lib/stores/websocket.svelte';
 import {
@@ -28,6 +28,8 @@ export class AttendeeState {
 	/** Every team (for codenames in the results). */
 	teams: TeamDTO[] = $state([]);
 	voting = $state<VotingStateDTO | null>(null);
+	/** The host took this person off the event. */
+	removed = $state(false);
 
 	constructor(ctx: AttendeeContextDTO, snapshot: LiveSnapshotDTO | null) {
 		this.ctx = ctx;
@@ -87,6 +89,7 @@ export class AttendeeState {
 
 	/** Project ids to rank in `round`: all of them, own included; none when there is only one. */
 	candidates(round: VoteRound): string[] {
+		if (round === 'group' && this.me.skipsGroupVote) return [];
 		const pool = round === 'group' ? this.teamProjects : (this.voting?.pitches ?? []);
 		return pool.length < 2 ? [] : pool.map((p) => p.id);
 	}
@@ -153,6 +156,10 @@ export class AttendeeState {
 				// Our own team/station comes from `assignment`, but refetch in case we missed it.
 				this.reload();
 			}),
+			wsStore.on('event.refresh', (e) => {
+				// Something was deleted or undone (someone removed, launch taken back).
+				if (e.eventId === eventId) this.refresh();
+			}),
 			wsStore.on('blueprint.updated', (e) => {
 				if (e.eventId === eventId) this.ctx.blueprint = e.blueprint;
 			}),
@@ -201,6 +208,18 @@ export class AttendeeState {
 	async reload() {
 		try {
 			this.ctx = await attendee.me(this.slug);
+		} catch (err) {
+			if (err instanceof ApiError && err.status === 403) this.removed = true;
+			else handleError(err);
+		}
+	}
+
+	/** Reads everything again: own context first, then the public snapshot. */
+	async refresh() {
+		await this.reload();
+		if (this.removed) return;
+		try {
+			this.#applySnapshot(await live.snapshot(this.slug));
 		} catch (err) {
 			handleError(err);
 		}

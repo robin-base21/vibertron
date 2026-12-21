@@ -100,8 +100,14 @@
 						<span class="text-2xl">{snap.participantCount}</span> JOINED
 					</p>
 				{:else if phase === 'live'}
-					<span class="bp-label text-xs opacity-60">Time remaining</span>
-					<BigCountdown endsAt={snap.event.endsAt} class="text-[clamp(2.75rem,14vw,6rem)]" />
+					<span class="bp-label text-xs opacity-60"
+						>{snap.event.pausedAt !== null ? 'Paused' : 'Time remaining'}</span
+					>
+					<BigCountdown
+						endsAt={snap.event.endsAt}
+						pausedAt={snap.event.pausedAt}
+						class="text-[clamp(2.75rem,14vw,6rem)]"
+					/>
 				{:else}
 					<p class="bp-label text-[clamp(2.5rem,12vw,5rem)] leading-none font-bold">Time's up</p>
 				{/if}

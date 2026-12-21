@@ -14,9 +14,8 @@ import {
 	type TallyRow,
 	type VotingPhase
 } from 'common';
-import { unlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { BunRequest } from 'bun';
 import type { App, Routes } from '../app';
 import { canManage, requireEventManager, type Event } from '../auth/guards';
@@ -25,7 +24,9 @@ import { ballots, events, participants, projects, teamMembers, votingResults } f
 import { eventDTO, pitchProjects, projectDTO, projectDTOs, teamRosters, votingState, type GroupResult } from '../dto';
 import { HttpError, badRequest, conflict, forbidden, json, notFound, parseBody } from '../http';
 import { notifyEvent, notifyProject, notifySubmissions } from '../live/notify';
+import { deleteDecks, saveProject } from '../projects';
 import { requireParticipant } from './attendee';
+import { endedAt } from './launch';
 
 // Phase 6: one project per participant, a team round and a pitch round (rules in common/src/voting.ts).
 
@@ -76,6 +77,15 @@ export function closeGroup(app: App, eventId: string): Event | null {
 			result.pitches.push(rows[0]!.projectId);
 		}
 		tx.insert(votingResults).values({ eventId, round: 'group', json: JSON.stringify(result) }).run();
+		// After a reopened team round: pitch ballots stay only while they rank exactly these pitches.
+		const pitchBallots = tx
+			.select({ id: ballots.id, ranking: ballots.ranking })
+			.from(ballots)
+			.where(and(eq(ballots.eventId, eventId), eq(ballots.round, 'pitch')))
+			.all();
+		for (const b of pitchBallots) {
+			if (validateRanking(JSON.parse(b.ranking), result.pitches)) tx.delete(ballots).where(eq(ballots.id, b.id)).run();
+		}
 		return event;
 	});
 }
@@ -103,20 +113,35 @@ export function closePitch(app: App, eventId: string): Event | null {
 	});
 }
 
+/** One step back (pitch -> group, results -> pitch): drops the frozen result, keeps the ballots. */
+function reopenRound(app: App, eventId: string, round: 'group' | 'pitch'): Event | null {
+	return app.db.transaction((tx) => {
+		const event = casPhase(app, eventId, round === 'group' ? 'pitch' : 'results', round);
+		if (!event) return null;
+		tx.delete(votingResults).where(and(eq(votingResults.eventId, eventId), eq(votingResults.round, round))).run();
+		if (round === 'pitch') return event;
+		// All ballots may be in already, so the next change must not close the round again.
+		return tx.update(events).set({ groupAutoClose: false }).where(eq(events.id, eventId)).returning().get()!;
+	});
+}
+
 /** Closes the group round when every voting team has all its ballots in (also when no team votes). */
 function maybeAutoCloseGroup(app: App, event: Event): Event | null {
 	const state = votingState(app.db, event);
-	if (state.phase !== 'group' || state.group.teamsDone < state.group.teamsTotal) return null;
+	if (state.phase !== 'group' || !state.group.autoClose || state.group.teamsDone < state.group.teamsTotal) return null;
 	return closeGroup(app, event.id);
+}
+
+/** Before a first or repeated team round: everyone votes, and the round closes by itself again. */
+function freshRound(tx: Pick<App['db'], 'update'>, eventId: string) {
+	tx.update(events).set({ groupAutoClose: true }).where(eq(events.id, eventId)).run();
+	tx.update(participants).set({ skipsGroupVote: false }).where(eq(participants.eventId, eventId)).run();
 }
 
 export function votingRoutes(app: App): Routes {
 	const { db } = app;
 
 	const deckPath = (ref: string) => join(app.env.uploadDir, ref);
-	const removeDeck = async (ref: string | null) => {
-		if (ref) await unlink(deckPath(ref)).catch(() => {});
-	};
 
 	/** The caller's own project while its PDF can still change (until the pitch round opens). */
 	function requireDeckWindow(req: BunRequest) {
@@ -140,26 +165,7 @@ export function votingRoutes(app: App): Routes {
 				if (event.votingPhase !== 'none') throw conflict('Projects are locked once voting has started');
 				const teamId = teamOf(participant.id);
 				if (!teamId) throw forbidden('You are not on a team');
-				const clash = db
-					.select({ id: projects.id })
-					.from(projects)
-					.where(and(eq(projects.eventId, event.id), ne(projects.participantId, participant.id), sql`lower(${projects.name}) = lower(${body.name})`))
-					.get();
-				if (clash) throw conflict('Another project already uses that name');
-				const tagline = body.tagline ? body.tagline : null;
-				const link = body.link ? body.link : null;
-				const now = new Date();
-				const row = db
-					.insert(projects)
-					.values({ id: crypto.randomUUID(), eventId: event.id, participantId: participant.id, teamId, name: body.name, tagline, link, showcase: body.showcase ?? null, updatedAt: now })
-					.onConflictDoUpdate({
-						target: projects.participantId,
-						set: { name: body.name, tagline, link, teamId, updatedAt: now, ...(body.showcase === undefined ? {} : { showcase: body.showcase }) }
-					})
-					.returning({ id: projects.id })
-					.get();
-				const project = projectDTO(db, row.id)!;
-				notifyProject(app, event, project);
+				const project = saveProject(app, event, participant.id, teamId, body);
 				return json({ project });
 			}
 		},
@@ -193,7 +199,7 @@ export function votingRoutes(app: App): Routes {
 				const ref = `deck-${Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('hex')}.pdf`;
 				await Bun.write(deckPath(ref), bytes);
 				db.update(projects).set({ deckRef: ref, deckSize: bytes.length, updatedAt: new Date() }).where(eq(projects.id, project.id)).run();
-				await removeDeck(project.deckRef);
+				await deleteDecks(app, [project.deckRef]);
 				const dto = projectDTO(db, project.id)!;
 				notifyProject(app, event, dto);
 				return json({ project: dto });
@@ -201,7 +207,7 @@ export function votingRoutes(app: App): Routes {
 			DELETE: async (req) => {
 				const { event, project } = requireDeckWindow(req);
 				db.update(projects).set({ deckRef: null, deckSize: null, updatedAt: new Date() }).where(eq(projects.id, project.id)).run();
-				await removeDeck(project.deckRef);
+				await deleteDecks(app, [project.deckRef]);
 				const dto = projectDTO(db, project.id)!;
 				notifyProject(app, event, dto);
 				return json({ project: dto });
@@ -246,8 +252,8 @@ export function votingRoutes(app: App): Routes {
 				let candidates: string[];
 				if (body.round === 'group') {
 					const teamProjects = projectDTOs(db, event.id).filter((p) => p.teamId === teamId);
-					const members = teamRosters(db, event.id).find((r) => r.teamId === teamId)?.memberIds ?? [];
-					if (!groupEligibleVoters(members, teamProjects).includes(participant.id)) throw forbidden('Your team does not vote in this round');
+					const members = teamRosters(db, event.id).find((r) => r.teamId === teamId)?.groupVoterIds ?? [];
+					if (!groupEligibleVoters(members, teamProjects).includes(participant.id)) throw forbidden('You do not vote in this round');
 					candidates = teamProjects.map((p) => p.id);
 				} else {
 					const pitches = pitchProjects(db, event.id);
@@ -306,9 +312,9 @@ export function votingRoutes(app: App): Routes {
 						updated = db.transaction((tx) => {
 							if (event.status === 'live') {
 								const now = new Date();
-								const endsAt = event.endsAt && event.endsAt < now ? event.endsAt : now;
-								tx.update(events).set({ status: 'ended', endsAt }).where(and(eq(events.id, event.id), eq(events.status, 'live'))).run();
+								tx.update(events).set({ status: 'ended', endsAt: endedAt(event, now), pausedAt: null }).where(and(eq(events.id, event.id), eq(events.status, 'live'))).run();
 							}
+							freshRound(tx, event.id);
 							return casPhase(app, event.id, 'none', 'group');
 						});
 						if (!updated) throw conflict('Voting was started concurrently');
@@ -317,6 +323,7 @@ export function votingRoutes(app: App): Routes {
 						break;
 					}
 					case 'close-group':
+						if (projectDTOs(db, event.id).length === 0) throw conflict('There are no projects left. Reset voting instead');
 						updated = closeGroup(app, event.id);
 						if (!updated) throw conflict(`The group round is not open (phase: ${event.votingPhase})`);
 						break;
@@ -324,10 +331,19 @@ export function votingRoutes(app: App): Routes {
 						updated = closePitch(app, event.id);
 						if (!updated) throw conflict(`The pitch round is not open (phase: ${event.votingPhase})`);
 						break;
+					case 'reopen-group':
+						updated = reopenRound(app, event.id, 'group');
+						if (!updated) throw conflict('The team round can be reopened during pitch voting');
+						break;
+					case 'reopen-pitch':
+						updated = reopenRound(app, event.id, 'pitch');
+						if (!updated) throw conflict('Pitch voting can be reopened once the winner is revealed');
+						break;
 					case 'reset':
 						updated = db.transaction((tx) => {
 							tx.delete(ballots).where(eq(ballots.eventId, event.id)).run();
 							tx.delete(votingResults).where(eq(votingResults.eventId, event.id)).run();
+							freshRound(tx, event.id);
 							return tx.update(events).set({ votingPhase: 'none' }).where(eq(events.id, event.id)).returning().get()!;
 						});
 						break;

@@ -24,7 +24,9 @@ Events (manager owns; admin sees/edits all)
   PATCH  /api/events/:id                    UpdateEventBody      -> { event: EventDTO }
   DELETE /api/events/:id                                         -> { ok: true }
   GET    /api/events/:id/participants                            -> { participants: ParticipantDTO[] }
-  DELETE /api/events/:id/participants/:pid                       -> { ok: true }
+  DELETE /api/events/:id/participants/:pid                       -> { ok: true }  (any stage; frees the seat, deletes their project)
+  PATCH  /api/events/:id/participants/:pid  RenameBody           -> { participant: ParticipantDTO }
+  PUT    /api/events/:id/participants/:pid/project  ManagerProjectBody -> { project: ProjectDTO }  (edit any stage; create before voting)
   POST   /api/events/:id/participants/:pid/approve  ApproveBody -> { participant: ParticipantDTO; team: TeamDTO }  (pending; live/ended; before voting)
   POST   /api/events/:id/participants/:pid/reject               -> { participant: ParticipantDTO }
 Invites (event manager)
@@ -60,6 +62,8 @@ Launch / live (event manager)
   POST   /api/events/:id/launch/preview     LaunchPreviewBody    -> LaunchPreviewDTO
   POST   /api/events/:id/launch             LaunchBody           -> { event: EventDTO; teams: TeamDTO[] }  (409 + ApiErrorBody on capacity)
   POST   /api/events/:id/end                                     -> { event: EventDTO }
+  POST   /api/events/:id/time               TimeBody             -> { event: EventDTO }  (see common/src/time.ts)
+  POST   /api/events/:id/undo-launch                             -> { event: EventDTO }  (live/ended before voting; deletes teams, projects, messages)
   PATCH  /api/messages/:id                  ModerateBody         -> { message: MessageDTO }
 Voting (event manager; see common/src/voting.ts for the rules)
   POST   /api/events/:id/teams/move         TeamMoveBody         -> { teams: TeamDTO[] }  (changed teams; event live/ended)
@@ -103,6 +107,8 @@ export interface PublicEventDTO {
 	durationMin: number | null;
 	startedAt: number | null;
 	endsAt: number | null;
+	/** Set while the clock stands still; read the clock with timeLeft() (time.ts). */
+	pausedAt: number | null;
 	votingPhase: VotingPhase;
 }
 
@@ -147,6 +153,8 @@ export interface ParticipantDTO {
 	status: ParticipantStatus;
 	/** Participants linked by a pairing (either direction, accepted or not); used to suggest a team. */
 	friendIds: string[];
+	/** Let in after the team round had opened: no ballot in that round, but one for the pitches. */
+	skipsGroupVote: boolean;
 }
 
 export interface PairingDTO {
@@ -213,6 +221,8 @@ export interface VotingStateDTO {
 		teamsTotal: number;
 		/** Every team; eligible 0 means the team does not vote. */
 		perTeam: { teamId: string; cast: number; eligible: number }[];
+		/** Closes by itself once every ballot is in; off after a manager reopened the round. */
+		autoClose: boolean;
 	};
 	pitch: { cast: number; eligible: number };
 	/** Pitching projects in team order; empty before the pitch phase. */
@@ -353,11 +363,24 @@ export const ProjectBody = z.object({
 });
 export type ProjectBody = z.infer<typeof ProjectBody>;
 
+/** A manager's edit: the public showcase choice stays the author's. */
+export const ManagerProjectBody = ProjectBody.omit({ showcase: true });
+export type ManagerProjectBody = z.infer<typeof ManagerProjectBody>;
+
+export const RenameBody = z.object({ displayName: z.string().trim().min(1).max(40) });
+export type RenameBody = z.infer<typeof RenameBody>;
+
 export const BallotBody = z.object({ round: VoteRound, ranking: z.array(z.string()).max(200) });
 export type BallotBody = z.infer<typeof BallotBody>;
 
-/** start: none -> group. close-group: group -> pitch (also automatic). close-pitch: pitch -> results. reset: any -> none. */
-export const VotingActionBody = z.object({ action: z.enum(['start', 'close-group', 'close-pitch', 'reset']) });
+/**
+ * start: none -> group. close-group: group -> pitch (also automatic). close-pitch: pitch -> results.
+ * reopen-group: pitch -> group. reopen-pitch: results -> pitch. Both keep the ballots.
+ * reset: any -> none, deletes the ballots.
+ */
+export const VotingActionBody = z.object({
+	action: z.enum(['start', 'close-group', 'close-pitch', 'reopen-group', 'reopen-pitch', 'reset'])
+});
 export type VotingActionBody = z.infer<typeof VotingActionBody>;
 
 /** Manager correction after launch; see rearrange.ts. Member moves and swaps are closed once voting starts. */

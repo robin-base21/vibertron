@@ -85,9 +85,15 @@
 	<section class="flex items-end justify-between gap-4 border-b border-bp-line/40 pb-4">
 		<div class="flex min-w-0 flex-col">
 			<span class="truncate bp-label text-xs opacity-60">{s.ctx.event.name}</span>
-			<span class="bp-label text-sm">{ended ? 'Event ended' : 'Time left'}</span>
+			<span class="bp-label text-sm"
+				>{ended ? 'Event ended' : s.ctx.event.pausedAt !== null ? 'Paused' : 'Time left'}</span
+			>
 		</div>
-		<Countdown endsAt={ended ? 0 : s.ctx.event.endsAt} class="text-4xl leading-none" />
+		<Countdown
+			endsAt={ended ? 0 : s.ctx.event.endsAt}
+			pausedAt={ended ? null : s.ctx.event.pausedAt}
+			class="text-4xl leading-none"
+		/>
 	</section>
 
 	{#if ended}

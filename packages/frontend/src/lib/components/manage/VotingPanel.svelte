@@ -14,9 +14,21 @@
 		busy?: boolean;
 		/** Asks the page to confirm and run a step (the header runs the main steps the same way). */
 		onaction: (action: LifecycleAction) => void;
+		/** Open the editor for a team or a person. */
+		onteam: (team: TeamDTO) => void;
+		onperson: (participantId: string) => void;
 	}
 
-	let { event, teams, projects, voting, busy = false, onaction }: Props = $props();
+	let {
+		event,
+		teams,
+		projects,
+		voting,
+		busy = false,
+		onaction,
+		onteam,
+		onperson
+	}: Props = $props();
 
 	const phase = $derived(voting?.phase ?? event.votingPhase ?? 'none');
 
@@ -98,14 +110,22 @@
 		<div class="grid gap-px border border-bp-line/40 bg-bp-line/40 sm:grid-cols-2">
 			{#each sortedTeams as t (t.id)}
 				<div class="flex flex-col gap-1 bg-base-100 p-3">
-					<span class="flex items-center gap-2 bp-label text-base">
+					<button
+						class="flex items-center gap-2 self-start bp-label text-base hover:underline"
+						title="Edit codename"
+						onclick={() => onteam(t)}
+					>
 						<TeamSwatch position={t.position} />{teamLabel(t)}
-					</span>
+					</button>
 					<ul class="flex flex-col text-sm">
 						{#each t.members as m (m.participantId)}
 							{@const p = byParticipant.get(m.participantId)}
 							<li class="flex flex-wrap items-center justify-between gap-x-2">
-								<span class="truncate">{m.displayName}</span>
+								<button
+									class="truncate hover:underline"
+									title="Edit name or project"
+									onclick={() => onperson(m.participantId)}>{m.displayName}</button
+								>
 								{#if p}
 									<span class="flex min-w-0 items-center gap-2">
 										<span class="truncate bp-label">{p.name}</span>
@@ -122,8 +142,10 @@
 		</div>
 	{:else if phase === 'group' && voting}
 		<p class="font-mono text-xs opacity-60">
-			<span class="tabular-nums">{voting.group.teamsDone}/{voting.group.teamsTotal}</span> voting teams
-			done. The round closes by itself when every team has voted.
+			<span class="tabular-nums">{voting.group.teamsDone}/{voting.group.teamsTotal}</span> voting
+			teams done. {voting.group.autoClose
+				? 'The round closes by itself when every team has voted.'
+				: 'You reopened this round, so close it yourself when everyone is done.'}
 		</p>
 		<ul class="flex flex-col divide-y divide-bp-line/20 border border-bp-line/40">
 			{#each sortedTeams as t (t.id)}

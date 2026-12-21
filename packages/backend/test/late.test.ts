@@ -82,10 +82,14 @@ test('late arrivals wait for a manager or admin, then get a seat', async () => {
 	expect((await gus.c.get(`/api/e/${event.slug}/me`)).status).toBe(403);
 	expect((await join('Gus', gus.c)).r.status).toBe(403);
 
-	// Once voting starts, joining is closed and pending people can't be let in.
+	// Joining stays possible during voting, and closes once the winner is revealed.
 	const hal = await join('Hal');
 	await fay.c.put(`/api/e/${event.slug}/project`, { name: 'Fay Thing' });
 	expect((await mgr.post(`/api/events/${event.id}/voting`, { action: 'start' })).status).toBe(200);
-	expect((await join('Ivy')).r.status).toBe(409);
-	expect((await mgr.post(`/api/events/${event.id}/participants/${hal.pid}/approve`, {})).status).toBe(409);
+	const ivy = await join('Ivy');
+	expect(ivy.r.body.participant.status).toBe('pending');
+	expect((await mgr.post(`/api/events/${event.id}/participants/${hal.pid}/approve`, {})).status).toBe(200);
+	expect((await mgr.post(`/api/events/${event.id}/voting`, { action: 'close-pitch' })).status).toBe(200);
+	expect((await join('Jo')).r.status).toBe(409);
+	expect((await mgr.post(`/api/events/${event.id}/participants/${ivy.pid}/approve`, {})).status).toBe(409);
 });

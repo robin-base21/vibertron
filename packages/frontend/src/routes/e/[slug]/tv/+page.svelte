@@ -169,8 +169,16 @@
 					</p>
 				{:else if phase === 'live'}
 					<div class="border-y border-bp-line/50 py-[0.6em]">
-						<span class="bp-label text-[0.8em] opacity-60">Time remaining</span>
-						<BigCountdown endsAt={snap.event.endsAt} class="text-[4.6em]" />
+						{#if snap.event.pausedAt !== null}
+							<span class="bp-label text-[1.6em] font-semibold text-bp-accent">Paused</span>
+						{:else}
+							<span class="bp-label text-[0.8em] opacity-60">Time remaining</span>
+						{/if}
+						<BigCountdown
+							endsAt={snap.event.endsAt}
+							pausedAt={snap.event.pausedAt}
+							class="text-[4.6em]"
+						/>
 					</div>
 				{:else}
 					<div class="border-y border-bp-line/50 py-[0.8em]">

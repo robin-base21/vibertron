@@ -4,7 +4,7 @@ import type { Event } from '../auth/guards';
 import type { App, Routes } from '../app';
 import { requireEventManager } from '../auth/guards';
 import { participants, projects, teamMembers, teams } from '../db/schema';
-import { loadBlueprint, participantDTO, projectDTO, teamDTO, teamDTOs } from '../dto';
+import { loadBlueprint, participantDTO, projectDTO, teamDTO, teamDTOs, votingState } from '../dto';
 import { HttpError, conflict, json, notFound, parseBody } from '../http';
 import { notifyParticipants, notifyProject } from '../live/notify';
 
@@ -36,7 +36,7 @@ export function teamRoutes(app: App): Routes {
 				const { event } = requireEventManager(app, req, req.params.id!);
 				const { teamId } = await parseBody(req, ApproveBody);
 				if (event.status !== 'live' && event.status !== 'ended') throw conflict('Late arrivals are let in after launch');
-				if (event.votingPhase !== 'none') throw conflict('Voting has started: nobody can join a team now');
+				if (event.votingPhase === 'results') throw conflict('The winner is revealed: nobody can join a team now');
 				const pending = requirePending(event, req.params.pid!);
 				const { blueprint } = loadBlueprint(db, event.id);
 				if (!blueprint) throw conflict('Event has no blueprint');
@@ -67,7 +67,8 @@ export function teamRoutes(app: App): Routes {
 					db.insert(teamMembers).values({ teamId: seatedTeamId, participantId: pending.id, stationId }).run();
 					const seats = db.select({ s: teamMembers.stationId }).from(teamMembers).where(eq(teamMembers.teamId, seatedTeamId)).all();
 					db.update(teams).set({ stationIds: JSON.stringify(seats.map((r) => r.s).sort()) }).where(eq(teams.id, seatedTeamId)).run();
-					db.update(participants).set({ status: 'active' }).where(eq(participants.id, pending.id)).run();
+					// A team round that already opened goes on without them; they do rank the pitches.
+					db.update(participants).set({ status: 'active', skipsGroupVote: event.votingPhase !== 'none' }).where(eq(participants.id, pending.id)).run();
 					return { seatedTeamId, stationId };
 				});
 
@@ -76,6 +77,8 @@ export function teamRoutes(app: App): Routes {
 				const userId = userIdOf(pending.id);
 				if (userId) app.live.toUser(userId, { type: 'assignment', eventId: event.id, team, stationId });
 				const participant = notifyParticipant(event.id, pending.id);
+				// One more voter for the pitches.
+				if (event.votingPhase !== 'none') app.live.toEvent(event.id, { type: 'voting.updated', eventId: event.id, voting: votingState(db, event) });
 				return json({ participant, team });
 			}
 		},

@@ -1,12 +1,13 @@
-import { CreateEventBody, UpdateEventBody, type PairingDTO } from 'common';
+import { CreateEventBody, ManagerProjectBody, RenameBody, UpdateEventBody, type PairingDTO } from 'common';
 import { desc, eq, or } from 'drizzle-orm';
 import type { App, Routes } from '../app';
-import { requireEventManager, requireRole } from '../auth/guards';
+import { requireEventManager, requireRole, type Event } from '../auth/guards';
 import { randomToken } from '../auth/session';
-import { events, pairings, participants } from '../db/schema';
-import { eventDTO, pairingDTO, participantDTOs } from '../dto';
+import { events, pairings, participants, projects, teamMembers, teams, users } from '../db/schema';
+import { eventDTO, pairingDTO, participantDTO, participantDTOs, projectForParticipant, teamDTO } from '../dto';
 import { conflict, json, notFound, parseBody } from '../http';
-import { notifyEvent, notifyPairing, notifyParticipants } from '../live/notify';
+import { notifyEvent, notifyPairing, notifyParticipants, notifyProject } from '../live/notify';
+import { deleteDecks, dropFromBallots, saveProject } from '../projects';
 
 export function slugify(name: string): string {
 	const base = name
@@ -23,6 +24,13 @@ export function slugify(name: string): string {
 export function eventRoutes(app: App): Routes {
 	const { db } = app;
 	const slugTaken = (slug: string) => !!db.select({ id: events.id }).from(events).where(eq(events.slug, slug)).get();
+
+	/** A participant of this event. */
+	const requireOwn = (event: Event, participantId: string) => {
+		const p = db.select().from(participants).where(eq(participants.id, participantId)).get();
+		if (!p || p.eventId !== event.id) throw notFound('Participant not found');
+		return p;
+	};
 
 	const uniqueSlug = (name: string) => {
 		const base = slugify(name);
@@ -91,11 +99,30 @@ export function eventRoutes(app: App): Routes {
 			}
 		},
 		'/api/events/:id/participants/:pid': {
-			DELETE: (req) => {
+			PATCH: async (req) => {
+				const { user, event } = requireEventManager(app, req, req.params.id!);
+				const p = requireOwn(event, req.params.pid!);
+				const { displayName } = await parseBody(req, RenameBody);
+				const account = db.select().from(users).where(eq(users.id, p.userId)).get()!;
+				// A manager's or admin's name belongs to their account, not to this event.
+				if (account.role !== 'attendee' && account.id !== user.id) throw conflict('This person has a staff account; an admin can rename them');
+				db.update(users).set({ displayName }).where(eq(users.id, p.userId)).run();
+				const participant = participantDTO(db, p.id)!;
+				notifyParticipants(app, event.id);
+				app.live.toUser(p.userId, { type: 'participant.updated', participant });
+				const team = participant.teamId ? teamDTO(db, participant.teamId) : null;
+				if (team) app.live.toEvent(event.id, { type: 'team.updated', team });
+				const project = projectForParticipant(db, p.id);
+				if (project) notifyProject(app, event, project);
+				return json({ participant });
+			},
+			DELETE: async (req) => {
 				const { event } = requireEventManager(app, req, req.params.id!);
-				if (event.status === 'live') throw conflict('Cannot remove participants while the event is live');
-				const p = db.select().from(participants).where(eq(participants.id, req.params.pid!)).get();
-				if (!p || p.eventId !== event.id) throw notFound('Participant not found');
+				const p = requireOwn(event, req.params.pid!);
+				const project = db.select({ id: projects.id, deckRef: projects.deckRef }).from(projects).where(eq(projects.participantId, p.id)).get();
+				if (project && (event.votingPhase === 'pitch' || event.votingPhase === 'results')) {
+					throw conflict('Their project is part of the voting. Reopen the team round first');
+				}
 				const affected = db
 					.select({ id: pairings.id })
 					.from(pairings)
@@ -105,9 +132,33 @@ export function eventRoutes(app: App): Routes {
 					.filter((d): d is PairingDTO => !!d);
 				// Notify while both users are still resolvable, then delete (pairings cascade).
 				for (const d of affected) notifyPairing(app, d, true);
-				db.delete(participants).where(eq(participants.id, p.id)).run();
+				db.transaction((tx) => {
+					const seat = tx.select({ teamId: teamMembers.teamId }).from(teamMembers).where(eq(teamMembers.participantId, p.id)).get();
+					if (project) dropFromBallots(tx, event.id, project.id);
+					tx.delete(participants).where(eq(participants.id, p.id)).run();
+					if (!seat) return;
+					// Their station is free again; a team never stays behind empty.
+					const left = tx.select({ s: teamMembers.stationId }).from(teamMembers).where(eq(teamMembers.teamId, seat.teamId)).all();
+					if (left.length === 0) tx.delete(teams).where(eq(teams.id, seat.teamId)).run();
+					else tx.update(teams).set({ stationIds: JSON.stringify(left.map((r) => r.s).sort()) }).where(eq(teams.id, seat.teamId)).run();
+				});
+				if (project) await deleteDecks(app, [project.deckRef]);
 				notifyParticipants(app, event.id);
+				app.live.toEvent(event.id, { type: 'event.refresh', eventId: event.id });
 				return json({ ok: true });
+			}
+		},
+		'/api/events/:id/participants/:pid/project': {
+			PUT: async (req) => {
+				const { event } = requireEventManager(app, req, req.params.id!);
+				const p = requireOwn(event, req.params.pid!);
+				const body = await parseBody(req, ManagerProjectBody);
+				const seat = db.select({ teamId: teamMembers.teamId }).from(teamMembers).where(eq(teamMembers.participantId, p.id)).get();
+				if (!seat) throw conflict('Projects belong to people on a team');
+				const exists = db.select({ id: projects.id }).from(projects).where(eq(projects.participantId, p.id)).get();
+				// A new project would change what everyone is ranking.
+				if (!exists && event.votingPhase !== 'none') throw conflict('Voting has started: no new projects can be added');
+				return json({ project: saveProject(app, event, p.id, seat.teamId, body) });
 			}
 		}
 	};

@@ -3,13 +3,16 @@
 	import {
 		events as eventsApi,
 		invites as invitesApi,
+		attendee,
 		launch,
+		live,
 		voting as votingApi
 	} from '$lib/api';
 	import Countdown from '$lib/components/Countdown.svelte';
 	import TeamSwatch from '$lib/components/TeamSwatch.svelte';
 	import ConfirmDialog from '$lib/components/manage/ConfirmDialog.svelte';
 	import {
+		BACK,
 		STAGES,
 		confirmationFor,
 		stageOf,
@@ -17,6 +20,9 @@
 		type LifecycleAction
 	} from '$lib/components/manage/lifecycle';
 	import { clock } from '$lib/stores/clock.svelte';
+	import NameDialog from '$lib/components/manage/NameDialog.svelte';
+	import PersonDialog from '$lib/components/manage/PersonDialog.svelte';
+	import TimeControls from '$lib/components/manage/TimeControls.svelte';
 	import LaunchDialog from '$lib/components/manage/LaunchDialog.svelte';
 	import LateArrivals from '$lib/components/manage/LateArrivals.svelte';
 	import Moderation from '$lib/components/manage/Moderation.svelte';
@@ -28,13 +34,14 @@
 	import type {
 		Blueprint,
 		EventDTO,
+		LiveSnapshotDTO,
 		MessageDTO,
 		ProjectDTO,
 		PublicEventDTO,
 		TeamDTO,
 		VotingStateDTO
 	} from 'common';
-	import { Copy, ExternalLink, QrCode, Trash2 } from '@lucide/svelte';
+	import { Copy, ExternalLink, Pencil, QrCode } from '@lucide/svelte';
 
 	let { data } = $props();
 
@@ -82,12 +89,10 @@
 			wsStore.on('event.updated', (e) => mergeEvent(e.event)),
 			wsStore.on('subscribed', (e) => {
 				if (e.snapshot.event.id !== id) return;
-				mergeEvent(e.snapshot.event);
-				projects = e.snapshot.projects ?? [];
-				voting = e.snapshot.voting ?? null;
-				messages = e.snapshot.messages;
-				teams = e.snapshot.teams;
-				blueprint = e.snapshot.blueprint;
+				applySnapshot(e.snapshot);
+			}),
+			wsStore.on('event.refresh', (e) => {
+				if (e.eventId === id) refresh();
 			}),
 			wsStore.on('blueprint.updated', (e) => {
 				if (e.eventId === id) blueprint = e.blueprint;
@@ -98,11 +103,7 @@
 				teams = e.snapshot.teams;
 			}),
 			wsStore.on('team.updated', (e) => {
-				if (e.team.eventId !== id) return;
-				// A late arrival let in on their own brings a new team.
-				teams = teams.some((t) => t.id === e.team.id)
-					? teams.map((t) => (t.id === e.team.id ? e.team : t))
-					: [...teams, e.team];
+				if (e.team.eventId === id) upsertTeam(e.team);
 			}),
 			// Managers get every message (incl. hidden) on the manage topic; public copies dedupe.
 			wsStore.on('project.updated', (e) => {
@@ -140,6 +141,7 @@
 
 	// ----- lifecycle after launch: every step is confirmed by the manager -----
 	const stage = $derived(stageOf(event, clock.now));
+	const back = $derived(BACK[stage]);
 	const stageIndex = $derived(STAGES.findIndex((s) => s.id === stage));
 	let pending = $state<{ action: LifecycleAction; confirmation: Confirmation } | null>(null);
 
@@ -157,6 +159,9 @@
 		try {
 			if (action === 'end') {
 				event = (await launch.end(eventId)).event;
+			} else if (action === 'undo-launch') {
+				event = (await launch.undo(eventId)).event;
+				await refresh();
 			} else {
 				const res = await votingApi.action(eventId, { action });
 				event = res.event;
@@ -170,12 +175,39 @@
 		}
 	}
 
-	async function removeParticipant(pid: string, name: string) {
-		if (!confirm(`Remove ${name} from this event?`)) return;
+	// ----- corrections: names, codenames, projects, at any stage -----
+	let editingPersonId = $state<string | null>(null);
+	let editingTeamId = $state<string | null>(null);
+	let renamingEvent = $state(false);
+	const editingPerson = $derived(participants.find((p) => p.id === editingPersonId) ?? null);
+	const editingTeam = $derived(teams.find((t) => t.id === editingTeamId) ?? null);
+	const projectOf = (pid: string) => projects.find((p) => p.participantId === pid) ?? null;
+
+	function upsertTeam(team: TeamDTO) {
+		// A late arrival let in on their own brings a new team.
+		teams = teams.some((t) => t.id === team.id)
+			? teams.map((t) => (t.id === team.id ? team : t))
+			: [...teams, team];
+	}
+
+	function applySnapshot(s: LiveSnapshotDTO) {
+		mergeEvent(s.event);
+		projects = s.projects ?? [];
+		voting = s.voting ?? null;
+		messages = s.messages;
+		teams = s.teams;
+		blueprint = s.blueprint;
+	}
+
+	/** Something was deleted or undone: read it all again. */
+	async function refresh() {
 		try {
-			await eventsApi.removeParticipant(eventId, pid);
-			participants = participants.filter((p) => p.id !== pid);
-			toasts.success(`Removed ${name}`);
+			const [snapshot, people] = await Promise.all([
+				live.snapshot(slug),
+				eventsApi.participants(eventId)
+			]);
+			applySnapshot(snapshot);
+			participants = people.participants;
 		} catch (err) {
 			handleError(err);
 		}
@@ -235,6 +267,12 @@
 			<a href="/manage" class="bp-label text-xs opacity-60 hover:opacity-100">← Events</a>
 			<div class="flex flex-wrap items-center gap-3">
 				<h1 class="bp-label text-4xl font-semibold">{event.name}</h1>
+				<button
+					class="btn btn-square btn-ghost btn-sm"
+					aria-label="Rename event"
+					title="Rename event"
+					onclick={() => (renamingEvent = true)}><Pencil size={16} /></button
+				>
 				<StatusBadge status={event.status} />
 			</div>
 			<p class="font-mono text-xs opacity-60">
@@ -257,12 +295,23 @@
 						aria-current={i === stageIndex ? 'step' : undefined}
 					>
 						{s.label}{#if s.id === 'live' && stage === 'live' && event.endsAt}
-							<Countdown endsAt={event.endsAt} class="ml-1 inline font-mono" />{/if}
+							<Countdown
+								endsAt={event.endsAt}
+								pausedAt={event.pausedAt}
+								class="ml-1 inline font-mono"
+							/>{/if}
 					</li>
 				{/each}
 			</ol>
 		</div>
 		<div class="flex flex-wrap gap-2">
+			{#if back}
+				<button
+					class="btn btn-ghost bp-label btn-sm"
+					disabled={busy}
+					onclick={() => requestAction(back.action)}>{back.label}</button
+				>
+			{/if}
 			{#if canToggleJoining}
 				{#if event.status === 'draft'}
 					<button
@@ -343,35 +392,7 @@
 	</header>
 
 	{#if event.status === 'live' || event.status === 'ended'}
-		<section class="flex flex-col gap-6 border border-bp-line/60 p-5 sm:flex-row sm:items-center">
-			<div class="flex flex-col">
-				<span class="bp-label text-xs opacity-60"
-					>{event.status === 'live' ? 'Time left' : 'Event ended'}</span
-				>
-				<Countdown endsAt={event.status === 'live' ? event.endsAt : 0} class="text-6xl" />
-			</div>
-			<dl class="grid flex-1 grid-cols-3 gap-4 font-mono text-sm">
-				<div>
-					<dt class="bp-label text-xs opacity-60">Team size</dt>
-					<dd>{event.teamSize ?? '—'}</dd>
-				</div>
-				<div>
-					<dt class="bp-label text-xs opacity-60">Duration</dt>
-					<dd>{event.durationMin ?? '—'} min</dd>
-				</div>
-				<div>
-					<dt class="bp-label text-xs opacity-60">Ends</dt>
-					<dd>
-						{event.endsAt
-							? new Date(event.endsAt).toLocaleTimeString([], {
-									hour: '2-digit',
-									minute: '2-digit'
-								})
-							: '—'}
-					</dd>
-				</div>
-			</dl>
-		</section>
+		<TimeControls {event} onupdate={mergeEvent} />
 	{/if}
 
 	{#if event.status === 'live' || event.status === 'ended'}
@@ -381,7 +402,16 @@
 	<div class="grid gap-8 lg:grid-cols-[1fr_24rem]">
 		<div class="flex flex-col gap-8">
 			{#if event.status === 'live' || event.status === 'ended'}
-				<VotingPanel {event} {teams} {projects} {voting} {busy} onaction={requestAction} />
+				<VotingPanel
+					{event}
+					{teams}
+					{projects}
+					{voting}
+					{busy}
+					onaction={requestAction}
+					onteam={(t) => (editingTeamId = t.id)}
+					onperson={(id) => (editingPersonId = id)}
+				/>
 				<Moderation {messages} onupdate={upsertMessage} />
 			{/if}
 			<section class="flex flex-col gap-3">
@@ -413,15 +443,24 @@
 							<tbody>
 								{#each sortedParticipants as p (p.id)}
 									<tr>
-										<td class="text-base">{p.displayName}</td>
+										<td class="text-base"
+											><button
+												class="text-left hover:underline"
+												onclick={() => (editingPersonId = p.id)}>{p.displayName}</button
+											></td
+										>
 										<td class="font-mono text-xs">{p.friendCode}</td>
 										<td class="bp-label text-sm opacity-80">
 											{#if p.teamId && teamById.get(p.teamId)}
-												<span class="flex items-center gap-2">
+												<button
+													class="flex items-center gap-2 text-left hover:underline"
+													title="Edit codename"
+													onclick={() => (editingTeamId = p.teamId)}
+												>
 													<TeamSwatch position={teamById.get(p.teamId)!.position} />{teamLabel(
 														teamById.get(p.teamId)!
 													)}
-												</span>
+												</button>
 											{:else}
 												{p.teamId
 													? '…'
@@ -441,11 +480,11 @@
 										<td class="w-0 text-right">
 											<button
 												class="btn btn-ghost btn-xs"
-												aria-label="Remove {p.displayName}"
-												title="Remove"
-												onclick={() => removeParticipant(p.id, p.displayName)}
+												aria-label="Edit {p.displayName}"
+												title="Edit"
+												onclick={() => (editingPersonId = p.id)}
 											>
-												<Trash2 size={14} />
+												<Pencil size={14} />
 											</button>
 										</td>
 									</tr>
@@ -542,5 +581,43 @@
 		{busy}
 		onconfirm={runPending}
 		onclose={() => (pending = null)}
+	/>
+{/if}
+
+{#if editingPerson}
+	{#key editingPerson.id}
+		<PersonDialog
+			{event}
+			person={editingPerson}
+			project={projectOf(editingPerson.id)}
+			onremoved={(id) => (participants = participants.filter((p) => p.id !== id))}
+			onclose={() => (editingPersonId = null)}
+		/>
+	{/key}
+{/if}
+
+{#if editingTeam}
+	{#key editingTeam.id}
+		<NameDialog
+			title="Edit {editingTeam.name}"
+			label="Codename"
+			value={editingTeam.codename ?? ''}
+			maxlength={32}
+			onsave={async (codename) => {
+				upsertTeam((await attendee.setCodename(editingTeam.id, { codename })).team);
+			}}
+			onclose={() => (editingTeamId = null)}
+		/>
+	{/key}
+{/if}
+
+{#if renamingEvent}
+	<NameDialog
+		title="Rename event"
+		label="Event name"
+		value={event.name}
+		maxlength={80}
+		onsave={async (name) => mergeEvent((await eventsApi.update(eventId, { name })).event)}
+		onclose={() => (renamingEvent = false)}
 	/>
 {/if}

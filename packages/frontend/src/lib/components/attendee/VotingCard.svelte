@@ -79,14 +79,18 @@
 		{#if round}
 			{#if order.length === 0}
 				<p class="bp-label text-lg">
-					{round === 'group' && ownTeamPasses
-						? 'Your project goes straight through'
-						: 'No vote needed'}
+					{round === 'group' && s.me.skipsGroupVote
+						? 'You vote in the next round'
+						: round === 'group' && ownTeamPasses
+							? 'Your project goes straight through'
+							: 'No vote needed'}
 				</p>
 				<p class="font-mono text-xs opacity-60">
-					{round === 'group'
-						? 'Your team has fewer than two projects, so there is nothing to rank.'
-						: 'There is only one pitch, so there is nothing to rank.'}
+					{round === 'group' && s.me.skipsGroupVote
+						? 'You joined after the team vote had started. You can rank the pitches.'
+						: round === 'group'
+							? 'Your team has fewer than two projects, so there is nothing to rank.'
+							: 'There is only one pitch, so there is nothing to rank.'}
 				</p>
 			{:else}
 				<p class="font-mono text-xs opacity-70">

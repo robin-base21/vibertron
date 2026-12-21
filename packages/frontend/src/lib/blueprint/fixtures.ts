@@ -303,7 +303,8 @@ export function fixtureVoting(
 		group: {
 			teamsDone: voting.filter((t) => t.cast >= t.eligible).length,
 			teamsTotal: voting.length,
-			perTeam
+			perTeam,
+			autoClose: true
 		},
 		pitch: { cast: pitchCast, eligible: pitchVoters.length },
 		pitches: after('group') ? pitches : [],
@@ -336,6 +337,7 @@ export function fixtureSnapshot(
 					: status === 'ended'
 						? now - 1000
 						: null,
+			pausedAt: null,
 			votingPhase: phase
 		},
 		blueprint: fixtureBlueprint,

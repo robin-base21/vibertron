@@ -26,6 +26,8 @@ export type ServerEvent =
 	| { type: 'event.updated'; event: PublicEventDTO; serverTime: number }
 	| { type: 'blueprint.updated'; eventId: string; blueprint: Blueprint }
 	| { type: 'launched'; snapshot: LiveSnapshotDTO }
+	/** Something was deleted or undone (person removed, launch undone): refetch the snapshot and /me. */
+	| { type: 'event.refresh'; eventId: string }
 	| { type: 'team.updated'; team: TeamDTO }
 	| { type: 'message.created'; message: MessageDTO }
 	| { type: 'message.hidden'; messageId: string; hidden: boolean }

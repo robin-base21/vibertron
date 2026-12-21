@@ -1,9 +1,17 @@
 <script lang="ts">
+	import { timeLeft } from 'common';
 	import { clock, formatDuration } from '$lib/stores/clock.svelte';
 
-	let { endsAt, class: klass = '' }: { endsAt: number | null; class?: string } = $props();
+	interface Props {
+		endsAt: number | null;
+		/** Stands still while set. */
+		pausedAt?: number | null;
+		class?: string;
+	}
 
-	const remaining = $derived(endsAt === null ? null : endsAt - clock.now);
+	let { endsAt, pausedAt = null, class: klass = '' }: Props = $props();
+
+	const remaining = $derived(timeLeft({ endsAt, pausedAt }, clock.now));
 </script>
 
 <span class={['font-mono tabular-nums', klass]}>

@@ -1,11 +1,12 @@
-import { LaunchBody, LaunchPreviewBody, assignTeams, totalStations, unconfirmedSegments, type LaunchPreviewDTO } from 'common';
-import { and, eq, lte } from 'drizzle-orm';
+import { LaunchBody, LaunchPreviewBody, TimeBody, assignTeams, changeClock, totalStations, unconfirmedSegments, type LaunchPreviewDTO } from 'common';
+import { and, eq, isNull, lte } from 'drizzle-orm';
 import type { App, Routes } from '../app';
 import { requireEventManager, type Event } from '../auth/guards';
-import { events, pairings, participants, teamMembers, teams } from '../db/schema';
+import { events, pairings, participants, projects, teamMembers, teams, votingResults } from '../db/schema';
 import { eventDTO, liveSnapshot, loadBlueprint, teamDTOs } from '../dto';
 import { HttpError, conflict, json, parseBody } from '../http';
 import { notifyEvent, notifyParticipants } from '../live/notify';
+import { deleteDecks } from '../projects';
 
 function assignmentInput(app: App, event: Event) {
 	const participantIds = app.db
@@ -23,12 +24,15 @@ function assignmentInput(app: App, event: Event) {
 	return { participantIds, pairs, blueprint: loadBlueprint(app.db, event.id).blueprint };
 }
 
-/** Marks live events past endsAt as ended. Returns how many were ended. */
+/** End time of a build stopped now; one whose clock already ran out keeps its own. */
+export const endedAt = (event: Event, now: Date) => (event.endsAt && !event.pausedAt && event.endsAt < now ? event.endsAt : now);
+
+/** Marks live events past endsAt as ended (never a paused one). Returns how many were ended. */
 export function endExpiredEvents(app: App, now = new Date()): number {
 	const expired = app.db
 		.update(events)
 		.set({ status: 'ended' })
-		.where(and(eq(events.status, 'live'), lte(events.endsAt, now)))
+		.where(and(eq(events.status, 'live'), isNull(events.pausedAt), lte(events.endsAt, now)))
 		.returning()
 		.all();
 	for (const e of expired) notifyEvent(app, e);
@@ -86,6 +90,7 @@ export function launchRoutes(app: App): Routes {
 							status: 'live',
 							startedAt: new Date(now),
 							endsAt: new Date(now + body.durationMin * 60_000),
+							pausedAt: null,
 							teamSize: body.teamSize,
 							durationMin: body.durationMin,
 							seed
@@ -132,10 +137,59 @@ export function launchRoutes(app: App): Routes {
 			POST: (req) => {
 				const { event } = requireEventManager(app, req, req.params.id!);
 				if (event.status !== 'live') throw conflict(`Only live events can be ended (it is ${event.status})`);
-				const now = new Date();
-				const endsAt = event.endsAt && event.endsAt < now ? event.endsAt : now;
-				const updated = db.update(events).set({ status: 'ended', endsAt }).where(eq(events.id, event.id)).returning().get()!;
+				const updated = db.update(events).set({ status: 'ended', endsAt: endedAt(event, new Date()), pausedAt: null }).where(eq(events.id, event.id)).returning().get()!;
 				notifyEvent(app, updated);
+				return json({ event: eventDTO(db, updated) });
+			}
+		},
+		'/api/events/:id/time': {
+			POST: async (req) => {
+				const { event } = requireEventManager(app, req, req.params.id!);
+				const change = await parseBody(req, TimeBody);
+				if (change.action === 'reopen') {
+					if (event.status !== 'ended') throw conflict(`Only an ended event can be reopened (it is ${event.status})`);
+					if (event.votingPhase !== 'none') throw conflict('Voting has started. Reset voting before going back to building');
+				} else if (event.status !== 'live') {
+					throw conflict(event.status === 'ended' ? 'The time is up. Reopen the build to add time' : 'The clock starts at launch');
+				}
+				const clock = changeClock({ endsAt: event.endsAt?.getTime() ?? null, pausedAt: event.pausedAt?.getTime() ?? null }, change, Date.now());
+				if (!clock.ok) throw conflict(clock.message);
+				const updated = db
+					.update(events)
+					.set({ status: 'live', endsAt: clock.endsAt === null ? null : new Date(clock.endsAt), pausedAt: clock.pausedAt === null ? null : new Date(clock.pausedAt) })
+					.where(eq(events.id, event.id))
+					.returning()
+					.get()!;
+				notifyEvent(app, updated);
+				return json({ event: eventDTO(db, updated) });
+			}
+		},
+		'/api/events/:id/undo-launch': {
+			POST: async (req) => {
+				const { event } = requireEventManager(app, req, req.params.id!);
+				if (event.status !== 'live' && event.status !== 'ended') throw conflict('The event has not been launched');
+				if (event.votingPhase !== 'none') throw conflict('Voting has started. Reset voting before undoing the launch');
+				const decks = db.select({ ref: projects.deckRef }).from(projects).where(eq(projects.eventId, event.id)).all().map((r) => r.ref);
+				const updated = db.transaction((tx) => {
+					// Members, projects, messages and ballots go with their team.
+					tx.delete(teams).where(eq(teams.eventId, event.id)).run();
+					tx.delete(votingResults).where(eq(votingResults.eventId, event.id)).run();
+					// Late arrivals still waiting are simply in the lobby again.
+					tx.update(participants)
+						.set({ status: 'active' })
+						.where(and(eq(participants.eventId, event.id), eq(participants.status, 'pending')))
+						.run();
+					return tx
+						.update(events)
+						.set({ status: 'open', startedAt: null, endsAt: null, pausedAt: null, seed: null })
+						.where(eq(events.id, event.id))
+						.returning()
+						.get()!;
+				});
+				await deleteDecks(app, decks);
+				notifyEvent(app, updated);
+				notifyParticipants(app, event.id);
+				app.live.toEvent(event.id, { type: 'event.refresh', eventId: event.id });
 				return json({ event: eventDTO(db, updated) });
 			}
 		}

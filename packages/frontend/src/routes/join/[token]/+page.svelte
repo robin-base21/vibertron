@@ -15,10 +15,10 @@
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 
-	/** After launch people can still join until voting starts; the host lets them in. */
+	/** After launch people can still join until the winner is revealed; the host lets them in. */
 	const late = $derived(data.event.status === 'live' || data.event.status === 'ended');
 	const closed = $derived(
-		data.event.status === 'draft' || (late && data.event.votingPhase !== 'none')
+		data.event.status === 'draft' || (late && data.event.votingPhase === 'results')
 	);
 	const valid = $derived(name.trim().length > 0 && code.length === JOIN_CODE_LENGTH);
 

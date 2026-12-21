@@ -60,10 +60,10 @@ export function joinRoutes(app: App): Routes {
 				}
 
 				if (!verifyJoinCode(event.joinSecret, body.code)) throw forbidden('Wrong or expired code');
-				// After launch, people can still join until voting starts, but wait for a manager to let them in.
+				// After launch, people can still join until the winner is revealed, but wait for a manager to let them in.
 				const late = event.status === 'live' || event.status === 'ended';
 				if (event.status === 'draft') throw conflict('Event is not open for joining yet');
-				if (late && event.votingPhase !== 'none') throw conflict('Joining is closed: voting has started');
+				if (event.votingPhase === 'results') throw conflict('Joining is closed: the event is over');
 				const status = late ? 'pending' : 'active';
 
 				const headers: Record<string, string> = {};

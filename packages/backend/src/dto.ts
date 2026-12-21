@@ -38,6 +38,7 @@ export function publicEventDTO(e: Event): PublicEventDTO {
 		durationMin: e.durationMin,
 		startedAt: ms(e.startedAt),
 		endsAt: ms(e.endsAt),
+		pausedAt: ms(e.pausedAt),
 		votingPhase: e.votingPhase
 	};
 }
@@ -61,7 +62,8 @@ function participantQuery(db: DB) {
 			friendCode: participants.friendCode,
 			teamId: teamMembers.teamId,
 			joinedAt: participants.joinedAt,
-			status: participants.status
+			status: participants.status,
+			skipsGroupVote: participants.skipsGroupVote
 		})
 		.from(participants)
 		.innerJoin(users, eq(users.id, participants.userId))
@@ -276,13 +278,14 @@ export function loadResult(db: DB, eventId: string, round: 'group' | 'pitch'): G
 	return row ? JSON.parse(row.json) : null;
 }
 
-/** Team members (participant ids) per team, teams in position order. */
-export function teamRosters(db: DB, eventId: string): { teamId: string; memberIds: string[] }[] {
+/** Team members (participant ids) per team, teams in position order; groupVoterIds may vote in the team round. */
+export function teamRosters(db: DB, eventId: string): { teamId: string; memberIds: string[]; groupVoterIds: string[] }[] {
 	const teamRows = db.select({ id: teams.id }).from(teams).where(eq(teams.eventId, eventId)).orderBy(asc(teams.position)).all();
 	if (teamRows.length === 0) return [];
 	const members = db
-		.select({ teamId: teamMembers.teamId, participantId: teamMembers.participantId })
+		.select({ teamId: teamMembers.teamId, participantId: teamMembers.participantId, skips: participants.skipsGroupVote })
 		.from(teamMembers)
+		.innerJoin(participants, eq(participants.id, teamMembers.participantId))
 		.where(
 			inArray(
 				teamMembers.teamId,
@@ -290,7 +293,10 @@ export function teamRosters(db: DB, eventId: string): { teamId: string; memberId
 			)
 		)
 		.all();
-	return teamRows.map((t) => ({ teamId: t.id, memberIds: members.filter((m) => m.teamId === t.id).map((m) => m.participantId) }));
+	return teamRows.map((t) => {
+		const own = members.filter((m) => m.teamId === t.id);
+		return { teamId: t.id, memberIds: own.map((m) => m.participantId), groupVoterIds: own.filter((m) => !m.skips).map((m) => m.participantId) };
+	});
 }
 
 /** Pitching projects (team order) once the group round is closed; otherwise empty. */
@@ -313,9 +319,9 @@ export function votingState(db: DB, event: Event): VotingStateDTO {
 	const groupCast = castBy('group');
 	const pitchCast = castBy('pitch');
 
-	const perTeam = rosters.map(({ teamId, memberIds }) => {
+	const perTeam = rosters.map(({ teamId, groupVoterIds }) => {
 		const eligible = groupEligibleVoters(
-			memberIds,
+			groupVoterIds,
 			all.filter((p) => p.teamId === teamId)
 		);
 		return { teamId, cast: eligible.filter((v) => groupCast.has(v)).length, eligible: eligible.length };
@@ -330,7 +336,7 @@ export function votingState(db: DB, event: Event): VotingStateDTO {
 
 	const state: VotingStateDTO = {
 		phase: event.votingPhase,
-		group: { teamsDone: voting.filter((t) => t.cast >= t.eligible).length, teamsTotal: voting.length, perTeam },
+		group: { teamsDone: voting.filter((t) => t.cast >= t.eligible).length, teamsTotal: voting.length, perTeam, autoClose: event.groupAutoClose },
 		pitch: { cast: pitchVoters.filter((v) => pitchCast.has(v)).length, eligible: pitchVoters.length },
 		pitches
 	};

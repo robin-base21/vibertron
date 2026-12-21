@@ -21,7 +21,7 @@
 
 	const NEW_TEAM = 'new';
 	const pending = $derived(participants.filter((p) => p.status === 'pending'));
-	const open = $derived(event.votingPhase === 'none');
+	const open = $derived(event.votingPhase !== 'results');
 	const sortedTeams = $derived([...teams].sort((a, b) => a.position - b.position));
 	const nameOf = (id: string) => participants.find((p) => p.id === id)?.displayName ?? '?';
 	const teamLabel = (t: TeamDTO) => (t.codename ? `${t.codename} (${t.name})` : t.name);
@@ -85,8 +85,10 @@
 			</h2>
 			<span class="font-mono text-xs opacity-60">
 				{open
-					? 'They wait on their phone until you let them in.'
-					: 'Voting has started: teams are final.'}
+					? event.votingPhase === 'group'
+						? 'The team vote goes on without them. They can rank the pitches.'
+						: 'They wait on their phone until you let them in.'
+					: 'The winner is revealed: teams are final.'}
 			</span>
 		</div>
 		<ul class="flex flex-col divide-y divide-bp-line/20">
