@@ -15,6 +15,7 @@
 		Upload
 	} from '@lucide/svelte';
 	import EventInvites from '$lib/components/EventInvites.svelte';
+	import EventSurvey from '$lib/components/EventSurvey.svelte';
 	import EventSponsors from '$lib/components/EventSponsors.svelte';
 	import EventForm from '$lib/components/EventForm.svelte';
 	import FillEvent from '$lib/components/FillEvent.svelte';
@@ -648,6 +649,7 @@
 					: ''}.
 			</p>{/if}
 		<EventInvites eventId={data.event.id} {...data.invites} />
+		<EventSurvey eventId={data.event.id} {...data.survey} />
 	</div>
 
 	<!-- Sponsors -->

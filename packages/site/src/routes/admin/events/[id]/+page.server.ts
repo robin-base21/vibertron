@@ -58,6 +58,8 @@ import {
 } from '$lib/server/sponsors';
 import { eventImagePath } from '$lib/server/social';
 import { sendSponsorRecap } from '$lib/server/sponsorRecap';
+import { SURVEY_AUDIENCES, SURVEY_TEXT_MAX, SurveyUrl } from '$lib/survey';
+import { saveSurvey, sendSurvey, sendSurveyTest, surveyStatus } from '$lib/server/survey';
 import type { Actions, PageServerLoad } from './$types';
 
 function loadEvent(id: string) {
@@ -133,6 +135,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 			testTo: siteEnv.adminEmail
 		},
 		mail: { configured: mailConfigured(), audience: audienceOf(event).length },
+		survey: { ...surveyStatus(event, now), testTo: siteEnv.adminEmail },
 		dayBefore: (() => {
 			const recipients = dayBeforeRecipients(event);
 			const sent = new Set(
@@ -201,6 +204,16 @@ const FillForm = z.object({
 	ids: z.array(z.string().max(100)).min(1, 'Pick at least one person').max(500),
 	seat: FillText,
 	wait: FillText
+});
+
+const SurveyForm = z.object({
+	url: SurveyUrl,
+	text: z
+		.string()
+		.trim()
+		.min(1, 'Write a line for the email')
+		.max(SURVEY_TEXT_MAX, `Keep the text under ${SURVEY_TEXT_MAX} characters`),
+	audience: z.enum(SURVEY_AUDIENCES, 'Pick who gets it')
 });
 
 async function signupOf(request: Request, eventId: string) {
@@ -317,6 +330,28 @@ export const actions: Actions = {
 				failed: filled.seated.length + filled.waitlisted.length - sent
 			}
 		};
+	},
+	/** The feedback survey: to the picked audience (each signup once), or a test copy (intent "test"). */
+	survey: async ({ request, params, url }) => {
+		const event = loadEvent(params.id);
+		const data = await request.formData();
+		const parsed = SurveyForm.safeParse({
+			url: String(data.get('url') ?? ''),
+			text: String(data.get('text') ?? ''),
+			audience: String(data.get('audience') ?? '')
+		});
+		if (!parsed.success)
+			return fail(400, { surveyError: parsed.error.issues[0]?.message ?? 'Check the form' });
+		const { url: link, text, audience } = parsed.data;
+		saveSurvey(event, link, text);
+		if (data.get('intent') === 'test') {
+			const to = z.email().safeParse(String(data.get('testTo') ?? '').trim());
+			if (!to.success) return fail(400, { surveyError: 'Check the address for the test' });
+			if (!(await sendSurveyTest(url.origin, event, { url: link, text }, to.data)))
+				return fail(400, { surveyError: 'The test email could not be sent, see Emails' });
+			return { surveyTested: to.data };
+		}
+		return { surveySent: await sendSurvey(url.origin, event, audience, { url: link, text }) };
 	},
 	/** Email this event to the subscriber list. */
 	announce: async ({ params, url }) => {

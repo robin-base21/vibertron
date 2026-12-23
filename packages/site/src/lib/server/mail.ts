@@ -22,7 +22,9 @@ export type MailKind =
 	| 'invite'
 	| 'invitetest'
 	| 'filled'
-	| 'fillwait';
+	| 'fillwait'
+	| 'survey'
+	| 'surveytest';
 
 export interface Mail {
 	kind: MailKind;

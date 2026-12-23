@@ -589,3 +589,22 @@ export const previewPage = (r: Rendered) =>
 		),
 		{ headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }
 	);
+
+/** After the event: please fill out the feedback survey. `note`: the organiser's words. */
+export function surveyMail(
+	origin: string,
+	e: EventRow,
+	o: { name: string; note: string; surveyUrl: string }
+): Rendered {
+	return render(
+		origin,
+		`How was ${e.name}?`,
+		`How was it, ${o.name}?`,
+		[
+			...paragraphs(o.note).map((p) => ({ p })),
+			{ button: { label: 'Fill out the survey', href: o.surveyUrl } },
+			{ small: 'Your answers go to the organisers and help shape the next event.' }
+		],
+		`OurBusan.vibe · Busan, Korea. You get this because you signed up for ${e.name}.`
+	);
+}

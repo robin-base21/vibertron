@@ -47,6 +47,9 @@ export const events = sqliteTable('events', {
 	/** The organiser's own words in the "fill the event" emails, kept for the next fill. */
 	fillSeatText: text('fill_seat_text'),
 	fillWaitText: text('fill_wait_text'),
+	/** The feedback survey (e.g. a Lovable app) and the organiser's words in its email. */
+	surveyUrl: text('survey_url'),
+	surveyText: text('survey_text'),
 	/** Send the day-before email (10:00 the day before) to everyone with a seat. */
 	dayBeforeMail: integer('day_before_mail', { mode: 'boolean' }).notNull().default(true),
 	/** Hours a seat stays held after step 1 without a finished signup (deposit proof). */
