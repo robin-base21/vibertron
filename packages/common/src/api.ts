@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Blueprint, Point } from './blueprint';
 import { Role } from './roles';
+import { JOIN_CODE_WINDOW_SEC_MAX, JOIN_CODE_WINDOW_SEC_MIN } from './joinCode';
 import { VoteRound, VotingPhase, type TallyRow } from './voting';
 
 /*
@@ -17,6 +18,8 @@ Admin (admin)
   POST   /api/admin/users                   CreateUserBody       -> { user: UserDTO }
   PATCH  /api/admin/users/:id               UpdateUserBody       -> { user: UserDTO }
   DELETE /api/admin/users/:id                                    -> { ok: true }
+  GET    /api/admin/settings                                     -> { settings: PlatformSettingsDTO }
+  PUT    /api/admin/settings                UpdateSettingsBody   -> { settings: PlatformSettingsDTO }
 Events (manager owns; admin sees/edits all)
   GET    /api/events                                             -> { events: EventDTO[] }
   POST   /api/events                        CreateEventBody      -> { event: EventDTO }
@@ -65,6 +68,13 @@ Launch / live (event manager)
   POST   /api/events/:id/time               TimeBody             -> { event: EventDTO }  (see common/src/time.ts)
   POST   /api/events/:id/undo-launch                             -> { event: EventDTO }  (live/ended before voting; deletes teams, projects, messages)
   PATCH  /api/messages/:id                  ModerateBody         -> { message: MessageDTO }
+  POST   /api/events/:id/announcements      AnnouncementBody     -> { announcement: AnnouncementDTO }
+  DELETE /api/announcements/:id                                  -> { ok: true }
+Moving to another device (attendee accounts only; one-time code)
+  POST   /api/events/:id/participants/:pid/device-code           -> DeviceCodeDTO  (event manager)
+  POST   /api/e/:slug/device-code                                -> DeviceCodeDTO  (the attendee)
+  POST   /api/device-code/check             DeviceCodeBody       -> DeviceCodeInfoDTO  (doesn't use the code up)
+  POST   /api/device-code/claim             DeviceCodeBody       -> { user: UserDTO; slug: string }  (new session; older ones end)
 Voting (event manager; see common/src/voting.ts for the rules)
   POST   /api/events/:id/teams/move         TeamMoveBody         -> { teams: TeamDTO[] }  (changed teams; event live/ended)
   POST   /api/events/:id/voting             VotingActionBody     -> { event: EventDTO; voting: VotingStateDTO }
@@ -242,12 +252,35 @@ export interface MessageDTO {
 	createdAt: number;
 }
 
+/** From the host to everyone in the event. */
+export interface AnnouncementDTO {
+	id: string;
+	eventId: string;
+	body: string;
+	createdAt: number;
+}
+
+/** One-time code to continue as someone on another device; show `path` (plus origin) as a QR. */
+export interface DeviceCodeDTO {
+	code: string;
+	path: string;
+	expiresAt: number;
+	serverTime: number;
+}
+
+export interface DeviceCodeInfoDTO {
+	displayName: string;
+	eventName: string;
+}
+
 export interface LiveSnapshotDTO {
 	event: PublicEventDTO;
 	blueprint: Blueprint | null;
 	teams: TeamDTO[];
 	/** Visible messages, newest last, at most 50. Managers of the event also get hidden ones. */
 	messages: MessageDTO[];
+	/** Newest last, at most 20. */
+	announcements: AnnouncementDTO[];
 	participantCount: number;
 	projects: ProjectDTO[];
 	voting: VotingStateDTO;
@@ -295,6 +328,17 @@ export const CreateUserBody = z.object({
 	role: z.enum(['admin', 'manager'])
 });
 export type CreateUserBody = z.infer<typeof CreateUserBody>;
+
+/** Platform-wide settings (admin). */
+export interface PlatformSettingsDTO {
+	/** How long each rotating join code shows on the venue screen. */
+	joinCodeWindowSec: number;
+}
+
+export const UpdateSettingsBody = z.object({
+	joinCodeWindowSec: z.number().int().min(JOIN_CODE_WINDOW_SEC_MIN).max(JOIN_CODE_WINDOW_SEC_MAX)
+});
+export type UpdateSettingsBody = z.infer<typeof UpdateSettingsBody>;
 
 export const UpdateUserBody = z.object({
 	role: Role.optional(),
@@ -345,6 +389,21 @@ export type MessageBody = z.infer<typeof MessageBody>;
 
 export const ModerateBody = z.object({ hidden: z.boolean() });
 export type ModerateBody = z.infer<typeof ModerateBody>;
+
+export const ANNOUNCEMENT_MAX_LENGTH = 200;
+export const AnnouncementBody = z.object({ body: z.string().trim().min(1).max(ANNOUNCEMENT_MAX_LENGTH) });
+export type AnnouncementBody = z.infer<typeof AnnouncementBody>;
+
+export const DEVICE_CODE_LENGTH = 8;
+/** Typed codes may have spaces or a dash in them, as shown on screen. */
+export const DeviceCodeBody = z.object({
+	code: z
+		.string()
+		.max(40)
+		.transform((c) => c.replace(/[\s-]/g, '').toUpperCase())
+		.pipe(z.string().length(DEVICE_CODE_LENGTH))
+});
+export type DeviceCodeBody = z.infer<typeof DeviceCodeBody>;
 
 export const ProjectLink = z
 	.string()

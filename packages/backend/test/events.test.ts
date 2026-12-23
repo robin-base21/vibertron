@@ -75,7 +75,7 @@ describe('events, invites, join, pairings', () => {
 		const code = await mgr.get(`/api/invites/${inviteId}/code`);
 		expect(code.body.code).toHaveLength(6);
 		expect(code.body.joinPath).toBe(`/join/${token}?c=${code.body.code}`);
-		expect(code.body.windowMs).toBe(30_000);
+		expect(code.body.windowMs).toBe(120_000);
 		expect((await srv.client().get(`/api/invites/${inviteId}/code`)).status).toBe(401);
 		expect((await mgr.get(`/api/events/${eventId}/invites`)).body.invites).toHaveLength(1);
 	});

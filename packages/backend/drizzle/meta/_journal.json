@@ -50,6 +50,20 @@
       "when": 1797832452671,
       "tag": "0006_admin_flexibility",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797834957301,
+      "tag": "0007_announcements_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797992053832,
+      "tag": "0008_platform_settings",
+      "breakpoints": true
     }
   ]
 }

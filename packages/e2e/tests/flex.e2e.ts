@@ -1,5 +1,6 @@
 import { devices, expect, test, type Page } from '@playwright/test';
 import { ADMIN, API_URL } from '../env';
+import { tab } from '../tabs';
 
 // What the manager can still change while an event runs: the clock, names, codenames, projects, people,
 // and going back a step. Phones and the TV follow along.
@@ -85,14 +86,18 @@ test('manager changes a running event; phones and TV follow', async ({ browser }
 		await shot(mgr, 'manage-person');
 		await dialog.getByRole('button', { name: 'Save' }).click();
 		await expect(dialog).toHaveCount(0);
+		await tab(ann, 'Team');
 		await expect(ann.getByText('Annika (you)')).toBeVisible();
-		await expect(ann.getByText('Bus Radar')).toBeVisible();
+		await tab(ann, 'Project');
+		await expect(ann.getByRole('region', { name: 'Your project' }).getByText('Bus Radar')).toBeVisible();
 
 		await table.getByRole('row', { name: /Annika/ }).getByTitle('Edit codename').click();
 		const team = mgr.getByRole('dialog', { name: /Edit Team/ });
 		await team.getByLabel('Codename').fill('Night Bus');
 		await team.getByRole('button', { name: 'Save' }).click();
-		await expect(ann.getByText('Night Bus').first()).toBeVisible();
+		await tab(ann, 'Team');
+		await expect(ann.getByRole('region', { name: 'Team codename' }).getByText('Night Bus')).toBeVisible();
+		await tab(ann, 'Now');
 	});
 
 	await test.step('remove someone mid-event', async () => {

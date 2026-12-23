@@ -7,9 +7,11 @@ import { corsHeaders, errorResponse, json, notFound, withHeaders } from './http'
 import { Live } from './live/broadcast';
 import { websocketHandlers, wsData, type WSData } from './live/ws';
 import { adminRoutes } from './routes/admin';
+import { announcementRoutes } from './routes/announcements';
 import { attendeeRoutes } from './routes/attendee';
 import { authRoutes } from './routes/auth';
 import { blueprintRoutes } from './routes/blueprints';
+import { deviceRoutes } from './routes/devices';
 import { eventRoutes } from './routes/events';
 import { inviteRoutes } from './routes/invites';
 import { joinRoutes } from './routes/join';
@@ -67,7 +69,9 @@ export function createServer(opts: ServerOptions = {}) {
 		...liveRoutes(app),
 		...votingRoutes(app),
 		...teamRoutes(app),
-		...publishRoutes(app)
+		...publishRoutes(app),
+		...announcementRoutes(app),
+		...deviceRoutes(app)
 	};
 	const wrapped: Routes = {};
 	for (const [path, methods] of Object.entries(routes)) {

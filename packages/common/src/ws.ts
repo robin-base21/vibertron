@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { EventDTO, MessageDTO, PairingDTO, ParticipantDTO, ProjectDTO, PublicEventDTO, TeamDTO, LiveSnapshotDTO, VotingStateDTO } from './api';
+import type { AnnouncementDTO, EventDTO, MessageDTO, PairingDTO, ParticipantDTO, ProjectDTO, PublicEventDTO, TeamDTO, LiveSnapshotDTO, VotingStateDTO } from './api';
 import type { Blueprint } from './blueprint';
 
 /*
@@ -31,6 +31,8 @@ export type ServerEvent =
 	| { type: 'team.updated'; team: TeamDTO }
 	| { type: 'message.created'; message: MessageDTO }
 	| { type: 'message.hidden'; messageId: string; hidden: boolean }
+	| { type: 'announcement.created'; announcement: AnnouncementDTO }
+	| { type: 'announcement.removed'; eventId: string; announcementId: string }
 	| { type: 'participants.count'; eventId: string; count: number }
 	| { type: 'project.updated'; project: ProjectDTO }
 	/** After every ballot and phase change (phase changes also send event.updated). */
@@ -39,7 +41,11 @@ export type ServerEvent =
 	| { type: 'participants.updated'; eventId: string; participants: ParticipantDTO[] }
 	| { type: 'event.manage.updated'; event: EventDTO }
 	| { type: 'message.manage'; message: MessageDTO }
+	/** Someone continued on another device with a one-time code. */
+	| { type: 'participant.moved'; eventId: string; participantId: string }
 	// personal
+	/** This account moved to another device; the session here has ended. */
+	| { type: 'session.moved' }
 	| { type: 'pairing.updated'; pairing: PairingDTO; removed?: boolean }
 	| { type: 'assignment'; eventId: string; team: TeamDTO; stationId: string }
 	/** A late arrival was let in (active) or turned away (rejected). */

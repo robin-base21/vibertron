@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { admin } from '$lib/api';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 	import { session } from '$lib/stores/session.svelte';
@@ -95,7 +96,10 @@
 <svelte:head><title>Admin · Vibertron</title></svelte:head>
 
 <main class="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8">
-	<h1 class="bp-label text-4xl font-semibold">Admin</h1>
+	<div class="flex items-baseline justify-between gap-4">
+		<h1 class="bp-label text-4xl font-semibold">Admin</h1>
+		<a href={resolve('/admin/settings')} class="btn btn-outline bp-label btn-sm">Settings</a>
+	</div>
 
 	<section class="flex flex-col gap-3">
 		<div class="flex items-baseline justify-between gap-4">

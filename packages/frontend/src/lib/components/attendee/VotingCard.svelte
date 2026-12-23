@@ -70,7 +70,7 @@
 				{round === 'group' ? 'Team vote' : round === 'pitch' ? 'Pitch vote' : 'Results'}
 			</h2>
 			{#if progress}
-				<span class="font-mono text-xs opacity-60">
+				<span class="text-base opacity-80">
 					{progress.cast}/{progress.eligible} voted
 				</span>
 			{/if}
@@ -85,7 +85,7 @@
 							? 'Your project goes straight through'
 							: 'No vote needed'}
 				</p>
-				<p class="font-mono text-xs opacity-60">
+				<p class="text-base opacity-80">
 					{round === 'group' && s.me.skipsGroupVote
 						? 'You joined after the team vote had started. You can rank the pitches.'
 						: round === 'group'
@@ -93,7 +93,7 @@
 							: 'There is only one pitch, so there is nothing to rank.'}
 				</p>
 			{:else}
-				<p class="font-mono text-xs opacity-70">
+				<p class="text-base opacity-90">
 					{round === 'group'
 						? 'Rank your team’s projects, best first, yours included. The top one pitches to the room.'
 						: 'Rank all the pitches, best first, yours included.'}
@@ -102,7 +102,7 @@
 					{#snippet row(id)}
 						{@const p = s.projectById(id)}
 						<span class="truncate bp-label text-lg leading-tight">{p?.name ?? id}</span>
-						<span class="flex min-w-0 items-center gap-1.5 font-mono text-xs opacity-60">
+						<span class="flex min-w-0 items-center gap-1.5 text-base opacity-80">
 							{#if round === 'pitch' && p && s.teamPosition(p.teamId) !== null}
 								<TeamSwatch position={s.teamPosition(p.teamId)!} class="size-2.5" />
 							{/if}
@@ -110,13 +110,13 @@
 								>{p?.authorName}{round === 'pitch' && p ? ` · ${s.teamName(p.teamId)}` : ''}</span
 							>
 						</span>
-						{#if p?.tagline}<span class="truncate text-xs opacity-60">{p.tagline}</span>{/if}
+						{#if p?.tagline}<span class="truncate text-base opacity-80">{p.tagline}</span>{/if}
 						{#if p}<SubmissionLinks project={p} class="mt-1" />{/if}
 					{/snippet}
 				</RankList>
-				{#if error}<p class="font-mono text-xs text-error" role="alert">{error}</p>{/if}
+				{#if error}<p class="text-base text-error" role="alert">{error}</p>{/if}
 				<div class="flex items-center justify-between gap-3">
-					<span class="font-mono text-xs opacity-60">
+					<span class="text-base opacity-80">
 						{#if saved && !dirty}Saved, you can change it until the round closes.{:else if saved}Unsaved
 							changes{/if}
 					</span>
@@ -132,12 +132,12 @@
 		{:else if s.phase === 'results'}
 			{#if winner}
 				<div class="flex flex-col gap-1 border border-bp-accent px-4 py-4">
-					<span class="bp-label text-xs text-bp-accent">Winner</span>
+					<span class="bp-label text-sm text-bp-accent">Winner</span>
 					<span class="bp-label text-4xl leading-tight font-semibold break-words">
 						{winner.project?.name ?? '—'}
 					</span>
 					{#if winner.project}
-						<span class="flex items-center gap-1.5 font-mono text-xs opacity-70">
+						<span class="flex items-center gap-1.5 text-base opacity-90">
 							{#if s.teamPosition(winner.project.teamId) !== null}
 								<TeamSwatch position={s.teamPosition(winner.project.teamId)!} class="size-2.5" />
 							{/if}
@@ -146,12 +146,12 @@
 						<SubmissionLinks project={winner.project} class="mt-1" />
 					{/if}
 					{#if winner.row.tieBrokenByDraw}
-						<span class="font-mono text-xs opacity-60">Tie decided by draw</span>
+						<span class="text-base opacity-80">Tie decided by draw</span>
 					{/if}
 				</div>
 			{/if}
 			{#if s.myResult}
-				<p class="font-mono text-sm">
+				<p class="text-lg">
 					Your project placed
 					<span class="text-2xl">#{s.myResult.row.rank}</span>
 					of {s.myResult.of}
@@ -159,7 +159,7 @@
 					<span class="opacity-60">({s.myResult.row.points} pts)</span>.
 				</p>
 			{:else if !winner}
-				<p class="font-mono text-xs opacity-60">Results are being tallied…</p>
+				<p class="text-base opacity-80">Results are being tallied…</p>
 			{/if}
 		{/if}
 	</section>

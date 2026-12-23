@@ -1,5 +1,6 @@
 import { devices, expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { ADMIN, API_URL } from '../env';
+import { tab } from '../tabs';
 
 // Phase 4/5 smoke test over the real backend + frontend dev server:
 // manager sets up an event, three phones join and two pair up, launch, codename,
@@ -118,6 +119,8 @@ test('event lifecycle: invite → join → pair → launch → codename → mess
 	});
 
 	await test.step('Ada and Cy pair via friend code', async () => {
+		await tab(ada!.page, 'Team');
+		await tab(cy!.page, 'Team');
 		const cyCode = (await friendCodeOf(cy!.page)).trim();
 		expect(cyCode).toMatch(/^[A-Z2-9]{6}$/);
 		await ada!.page.getByPlaceholder('FRIEND CODE').fill(cyCode);
@@ -174,6 +177,7 @@ test('event lifecycle: invite → join → pair → launch → codename → mess
 
 	await test.step('attendees see their workstation directions', async () => {
 		for (const a of attendees) {
+			await tab(a.page, 'Now');
 			await expect(a.page.getByText('Your workstation')).toBeVisible();
 			await expect(a.page.getByText(/Head to\s+Main Hall/)).toBeVisible();
 		}
@@ -191,12 +195,15 @@ test('event lifecycle: invite → join → pair → launch → codename → mess
 	});
 
 	await test.step('Ada sets the codename and posts a message', async () => {
+		await tab(ada!.page, 'Team');
+		await tab(cy!.page, 'Team');
 		await ada!.page.getByPlaceholder('Pick a name for the TV').fill('Night Owls');
 		await ada!.page.getByRole('button', { name: 'Save', exact: true }).click();
-		await expect(ada!.page.getByText('Night Owls', { exact: true }).first()).toBeVisible();
-		await expect(cy!.page.getByText('Night Owls', { exact: true }).first()).toBeVisible();
+		await expect(ada!.page.getByRole('region', { name: 'Team codename' }).getByText('Night Owls')).toBeVisible();
+		await expect(cy!.page.getByRole('region', { name: 'Team codename' }).getByText('Night Owls')).toBeVisible();
 		await expect(tv.getByText('Night Owls', { exact: true }).first()).toBeVisible();
 
+		await tab(ada!.page, 'Room');
 		await ada!.page.getByPlaceholder('Shows up on the venue TV').fill(MESSAGE);
 		await ada!.page.getByRole('button', { name: 'Post' }).click();
 		await expect(mgr.getByText(MESSAGE)).toBeVisible();
@@ -232,7 +239,10 @@ test('event lifecycle: invite → join → pair → launch → codename → mess
 		await expect(mgr.getByText('Event ended')).toBeVisible();
 		// Time's up waits for the manager: voting is offered, never started automatically.
 		await expect(mgr.getByRole('button', { name: 'Start voting…' })).toBeVisible();
-		for (const a of attendees) await expect(a.page.getByText('That’s a wrap')).toBeVisible();
+		for (const a of attendees) {
+			await tab(a.page, 'Now');
+			await expect(a.page.getByText('That’s a wrap')).toBeVisible();
+		}
 		await expect(tv.getByText("Time's up")).toBeVisible();
 		await expect(tv.getByText('Night Owls', { exact: true }).first()).toBeVisible();
 	});

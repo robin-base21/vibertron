@@ -1,5 +1,6 @@
 import { devices, expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { ADMIN, API_URL } from '../env';
+import { tab } from '../tabs';
 
 // Phase 6 voting over the real backend + frontend: 4 phones in 2 teams of 2 name their projects,
 // the manager starts voting, the team round closes by itself, the TV shows the 2 pitches,
@@ -27,7 +28,10 @@ interface Project {
 interface Snapshot {
 	projects: Project[];
 	voting: { phase: string; pitches: Project[] };
-	teams: { id: string; members: { participantId: string; displayName: string }[] }[];
+	teams: {
+		id: string;
+		members: { participantId: string; displayName: string }[];
+	}[];
 }
 
 async function newPhone(browser: Browser, name: string): Promise<Attendee> {
@@ -171,14 +175,18 @@ test('voting: projects → team round (auto-close) → pitch round → results',
 
 	await test.step('everyone names a project', async () => {
 		for (const a of attendees) {
+			await tab(a.page, 'Project');
 			const card = a.page.getByRole('region', { name: 'Your project' });
 			await card.getByPlaceholder('Project name').fill(projectName(a.name));
-			await card.getByPlaceholder('One-line pitch (optional)').fill(`${a.name}'s idea`);
 			// The public-website choice is required (no default): Bo keeps theirs private.
 			await expect(card.getByRole('button', { name: 'Save project' })).toBeDisabled();
-			await card.getByLabel(a.name === 'Bo' ? 'No, keep it private' : 'Yes, show my project and name').check();
+			await card.getByLabel(a.name === 'Bo' ? 'No' : 'Yes', { exact: true }).check();
 			await card.getByRole('button', { name: 'Save project' }).click();
 			await expect(card.getByText(projectName(a.name), { exact: true })).toBeVisible();
+			// The optional details show up once the project is named.
+			await card.getByPlaceholder('One-line pitch (optional)').fill(`${a.name}'s idea`);
+			await card.getByRole('button', { name: 'Save details' }).click();
+			await expect(card.getByRole('status')).toHaveText('Saved');
 		}
 		await expect(mgr.getByText('4 of 4 members have named a project')).toBeVisible();
 		expect((await snapshot()).projects).toHaveLength(4);
@@ -186,10 +194,9 @@ test('voting: projects → team round (auto-close) → pitch round → results',
 
 	await test.step('Ada submits a link and a presentation PDF', async () => {
 		const card = byName('Ada').page.getByRole('region', { name: 'Your project' });
-		await card.getByRole('button', { name: 'Edit' }).click();
 		await card.getByLabel('Project link').fill('https://github.com/ada/proj');
-		await card.getByRole('button', { name: 'Save project' }).click();
-		await expect(card.getByRole('link', { name: 'github.com' })).toBeVisible();
+		await card.getByRole('button', { name: 'Save details' }).click();
+		await expect(card.getByRole('status')).toHaveText('Saved');
 		await card.locator('input[type=file]').setInputFiles({
 			name: 'deck.pdf',
 			mimeType: 'application/pdf',
@@ -201,7 +208,9 @@ test('voting: projects → team round (auto-close) → pitch round → results',
 	});
 
 	// The TV stays open: every phase change below must reach it over WS.
-	const tvContext = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+	const tvContext = await browser.newContext({
+		viewport: { width: 1920, height: 1080 }
+	});
 	const tv = await tvContext.newPage();
 	await tv.goto(`/e/${slug}/tv`);
 	await expect(tv.getByRole('heading', { name: EVENT_NAME })).toBeVisible();
@@ -216,8 +225,9 @@ test('voting: projects → team round (auto-close) → pitch round → results',
 		await expect(mgr.getByRole('listitem').filter({ hasText: 'Team vote' })).toHaveAttribute('aria-current', 'step');
 		await expect(mgr.getByText('Team round', { exact: true })).toBeVisible();
 		for (const a of attendees) {
-			await expect(votingCard(a.page).getByRole('heading', { name: 'Team vote' })).toBeVisible();
 			await expect(a.page.getByText('Locked for voting')).toBeVisible();
+			await tab(a.page, 'Now');
+			await expect(votingCard(a.page).getByRole('heading', { name: 'Team vote' })).toBeVisible();
 		}
 	});
 

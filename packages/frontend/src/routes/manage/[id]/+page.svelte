@@ -20,6 +20,7 @@
 		type LifecycleAction
 	} from '$lib/components/manage/lifecycle';
 	import { clock } from '$lib/stores/clock.svelte';
+	import Announcements from '$lib/components/manage/Announcements.svelte';
 	import NameDialog from '$lib/components/manage/NameDialog.svelte';
 	import PersonDialog from '$lib/components/manage/PersonDialog.svelte';
 	import TimeControls from '$lib/components/manage/TimeControls.svelte';
@@ -32,6 +33,7 @@
 	import { handleError, toasts } from '$lib/stores/toast.svelte';
 	import { wsStore } from '$lib/stores/websocket.svelte';
 	import type {
+		AnnouncementDTO,
 		Blueprint,
 		EventDTO,
 		LiveSnapshotDTO,
@@ -51,6 +53,7 @@
 	let invites = $derived(data.invites);
 
 	let messages = $state<MessageDTO[]>([]);
+	let announcements = $state<AnnouncementDTO[]>([]);
 	let teams = $state<TeamDTO[]>([]);
 	let blueprint = $state<Blueprint | null>(null);
 	let projects = $state<ProjectDTO[]>([]);
@@ -90,6 +93,12 @@
 			wsStore.on('subscribed', (e) => {
 				if (e.snapshot.event.id !== id) return;
 				applySnapshot(e.snapshot);
+			}),
+			wsStore.on('announcement.created', ({ announcement: a }) => {
+				if (a.eventId === id && !announcements.some((x) => x.id === a.id)) announcements.push(a);
+			}),
+			wsStore.on('announcement.removed', (e) => {
+				announcements = announcements.filter((a) => a.id !== e.announcementId);
 			}),
 			wsStore.on('event.refresh', (e) => {
 				if (e.eventId === id) refresh();
@@ -195,6 +204,7 @@
 		projects = s.projects ?? [];
 		voting = s.voting ?? null;
 		messages = s.messages;
+		announcements = s.announcements;
 		teams = s.teams;
 		blueprint = s.blueprint;
 	}
@@ -497,6 +507,9 @@
 		</div>
 
 		<aside class="flex flex-col gap-8">
+			{#if event.status !== 'draft'}
+				<Announcements {eventId} {announcements} />
+			{/if}
 			<section class="flex flex-col gap-3">
 				<div class="flex items-center justify-between">
 					<h2 class="bp-label text-xl">Invites</h2>

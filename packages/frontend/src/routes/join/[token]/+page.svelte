@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { ApiError, join } from '$lib/api';
 	import { session } from '$lib/stores/session.svelte';
 	import { errorMessage } from '$lib/stores/toast.svelte';
@@ -118,4 +119,13 @@
 			</button>
 		</form>
 	{/if}
+
+	<section class="flex flex-col gap-2 border-t border-bp-line/30 pt-6">
+		<p class="bp-label text-sm">Already joined on another phone?</p>
+		<p class="text-sm opacity-80">
+			Ask an organiser for a code, then scan it with your camera. You keep your team, project and
+			votes.
+		</p>
+		<a href={resolve('/move')} class="btn self-start btn-outline bp-label btn-sm">Enter a code</a>
+	</section>
 </main>

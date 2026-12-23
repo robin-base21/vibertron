@@ -1,5 +1,6 @@
 import {
 	Blueprint,
+	type AnnouncementDTO,
 	type EventDTO,
 	type LiveSnapshotDTO,
 	type MessageDTO,
@@ -20,7 +21,7 @@ import { alias } from 'drizzle-orm/sqlite-core';
 import type { Event } from './auth/guards';
 import type { User } from './auth/session';
 import type { DB } from './db';
-import { ballots, blueprints, messages, pairings, participants, projects, teamMembers, teams, users, votingResults } from './db/schema';
+import { announcements, ballots, blueprints, messages, pairings, participants, projects, teamMembers, teams, users, votingResults } from './db/schema';
 
 const ms = (d: Date | null) => (d ? d.getTime() : null);
 
@@ -201,6 +202,20 @@ export function recentMessages(db: DB, eventId: string, includeHidden: boolean, 
 	return messageQuery(db).where(where).orderBy(desc(messages.createdAt), desc(messages.id)).limit(limit).all().map(toMessageDTO).reverse();
 }
 
+export const announcementDTO = (a: typeof announcements.$inferSelect): AnnouncementDTO => ({ ...a, createdAt: a.createdAt.getTime() });
+
+export function recentAnnouncements(db: DB, eventId: string, limit = 20): AnnouncementDTO[] {
+	return db
+		.select()
+		.from(announcements)
+		.where(eq(announcements.eventId, eventId))
+		.orderBy(desc(announcements.createdAt), desc(announcements.id))
+		.limit(limit)
+		.all()
+		.map(announcementDTO)
+		.reverse();
+}
+
 export function loadBlueprint(db: DB, eventId: string): { blueprint: Blueprint | null; version: number } {
 	const row = db.select().from(blueprints).where(eq(blueprints.eventId, eventId)).get();
 	if (!row) return { blueprint: null, version: 0 };
@@ -214,6 +229,7 @@ export function liveSnapshot(db: DB, event: Event, includeHidden: boolean): Live
 		blueprint: loadBlueprint(db, event.id).blueprint,
 		teams: teamDTOs(db, event.id),
 		messages: recentMessages(db, event.id, includeHidden),
+		announcements: recentAnnouncements(db, event.id),
 		participantCount: participantCount(db, event.id),
 		projects: projectDTOs(db, event.id).map((p) => publicProject(p, event, includeHidden)),
 		voting: votingState(db, event),

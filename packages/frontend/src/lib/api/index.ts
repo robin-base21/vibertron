@@ -3,12 +3,14 @@
 import {
 	type BlueprintLibraryItemDTO,
 	AnalyzeBody,
+	AnnouncementBody,
 	ApproveBody,
 	BallotBody,
 	CodenameBody,
 	CreateEventBody,
 	CreateInviteBody,
 	CreateUserBody,
+	DeviceCodeBody,
 	JoinBody,
 	LaunchBody,
 	LaunchPreviewBody,
@@ -25,9 +27,13 @@ import {
 	TimeBody,
 	UpdateEventBody,
 	UpdateInviteBody,
+	UpdateSettingsBody,
 	UpdateUserBody,
 	VotingActionBody,
 	type AnalyzeResultDTO,
+	type AnnouncementDTO,
+	type DeviceCodeDTO,
+	type DeviceCodeInfoDTO,
 	type AttendeeContextDTO,
 	type Blueprint,
 	type EventDTO,
@@ -43,6 +49,7 @@ import {
 	type PublicEventDTO,
 	type TeamDTO,
 	type UserDTO,
+	type PlatformSettingsDTO,
 	type VotingStateDTO
 } from 'common';
 import { API_URL as API_BASE } from '$lib/env';
@@ -72,7 +79,14 @@ export const admin = {
 			method: 'PATCH',
 			body: UpdateUserBody.parse(body)
 		}),
-	deleteUser: (id: string) => api<Ok>(`/api/admin/users/${e(id)}`, { method: 'DELETE' })
+	deleteUser: (id: string) => api<Ok>(`/api/admin/users/${e(id)}`, { method: 'DELETE' }),
+	settings: (fetch?: Fetch) =>
+		api<{ settings: PlatformSettingsDTO }>('/api/admin/settings', { fetch }),
+	updateSettings: (body: In<typeof UpdateSettingsBody>) =>
+		api<{ settings: PlatformSettingsDTO }>('/api/admin/settings', {
+			method: 'PUT',
+			body: UpdateSettingsBody.parse(body)
+		})
 };
 
 export const events = {
@@ -231,6 +245,29 @@ export const launch = {
 			method: 'PATCH',
 			body: ModerateBody.parse(body)
 		})
+};
+
+export const announcements = {
+	send: (eventId: string, body: In<typeof AnnouncementBody>) =>
+		api<{ announcement: AnnouncementDTO }>(`/api/events/${e(eventId)}/announcements`, {
+			body: AnnouncementBody.parse(body)
+		}),
+	remove: (id: string) => api<Ok>(`/api/announcements/${e(id)}`, { method: 'DELETE' })
+};
+
+/** One-time codes to continue as an attendee on another device. */
+export const devices = {
+	issue: (eventId: string, pid: string) =>
+		api<DeviceCodeDTO>(`/api/events/${e(eventId)}/participants/${e(pid)}/device-code`, {
+			method: 'POST'
+		}),
+	/** The attendee's own code, e.g. to carry on in the installed app. */
+	issueOwn: (slug: string) =>
+		api<DeviceCodeDTO>(`/api/e/${e(slug)}/device-code`, { method: 'POST' }),
+	check: ({ code }: In<typeof DeviceCodeBody>) =>
+		api<DeviceCodeInfoDTO>('/api/device-code/check', { body: { code } }),
+	claim: ({ code }: In<typeof DeviceCodeBody>) =>
+		api<{ user: UserDTO; slug: string }>('/api/device-code/claim', { body: { code } })
 };
 
 export const voting = {

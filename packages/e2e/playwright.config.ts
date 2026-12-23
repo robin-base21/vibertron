@@ -23,7 +23,8 @@ function chromiumPath(): string | undefined {
 }
 
 const root = resolve(import.meta.dirname, '../..');
-const tmp = resolve(import.meta.dirname, '.tmp');
+/** Set E2E_TMP (and the ports in env.ts) to run next to another e2e run. */
+const tmp = process.env.E2E_TMP ?? resolve(import.meta.dirname, '.tmp');
 
 export default defineConfig({
 	testDir: './tests',
@@ -34,7 +35,7 @@ export default defineConfig({
 	timeout: 180_000,
 	expect: { timeout: 15_000 },
 	reporter: [['list']],
-	outputDir: '.tmp/results',
+	outputDir: join(tmp, 'results'),
 	use: {
 		baseURL: WEB_URL,
 		trace: 'retain-on-failure',

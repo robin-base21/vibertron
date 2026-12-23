@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { EventDTO, ParticipantDTO, ProjectDTO } from 'common';
 	import { events as eventsApi } from '$lib/api';
+	import DeviceCode from './DeviceCode.svelte';
 	import { errorMessage, toasts } from '$lib/stores/toast.svelte';
 
 	interface Props {
@@ -21,6 +22,7 @@
 	let tagline = $state(before.project?.tagline ?? '');
 	let link = $state(before.project?.link ?? '');
 	let confirming = $state(false);
+	let pairing = $state(false);
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 
@@ -75,7 +77,14 @@
 <dialog class="modal" open aria-labelledby="person-title">
 	<div class="modal-box flex flex-col gap-4 border border-bp-line/60">
 		<h3 id="person-title" class="bp-label text-xl font-semibold">Edit {before.name}</h3>
-		{#if confirming}
+		{#if pairing}
+			<DeviceCode
+				eventId={event.id}
+				participantId={person.id}
+				name={person.displayName}
+				onback={() => (pairing = false)}
+			/>
+		{:else if confirming}
 			<ul class="flex flex-col gap-2 text-sm">
 				<li>They lose access to this event right away.</li>
 				{#if person.teamId}<li>
@@ -97,6 +106,14 @@
 				>
 			</div>
 		{:else}
+			{#if person.status !== 'rejected'}
+				<div class="flex items-center justify-between gap-3 border border-bp-line/30 p-3">
+					<span class="text-sm">New phone, or lost the app?</span>
+					<button class="btn btn-outline bp-label btn-sm" onclick={() => (pairing = true)}
+						>Re-pair phone</button
+					>
+				</div>
+			{/if}
 			<form class="flex flex-col gap-4" onsubmit={save}>
 				<label class="flex flex-col gap-1 text-sm">
 					Name

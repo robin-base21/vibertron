@@ -343,6 +343,7 @@ export function fixtureSnapshot(
 		blueprint: fixtureBlueprint,
 		teams: live ? fixtureTeams : [],
 		messages: live ? fixtureMessages(now) : [],
+		announcements: [],
 		participantCount: 18,
 		projects,
 		voting: fixtureVoting(

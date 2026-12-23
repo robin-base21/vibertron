@@ -1,5 +1,6 @@
 import { devices, expect, test, type Browser } from '@playwright/test';
 import { ADMIN, API_URL } from '../env';
+import { tab } from '../tabs';
 
 // Late arrivals after launch: a phone joins, waits, names a friend; the manager sees the friend's
 // team suggested and lets them in; the phone switches to its workstation. A second one is turned away.
@@ -78,6 +79,7 @@ test('late arrival: waits, gets suggested into a friend’s team, is let in; ano
 	await test.step('a late phone joins and waits, naming Cat as a friend', async () => {
 		const eve = await joinAs('Eve');
 		await expect(eve.getByRole('heading', { name: 'Almost in' })).toBeVisible();
+		await tab(eve, 'Team');
 		await eve.getByLabel('Friend code').fill(cat.friendCode);
 		await eve.getByRole('button', { name: 'Add' }).click();
 		await expect(eve.getByText('The organiser will see you came with')).toBeVisible();
@@ -88,6 +90,7 @@ test('late arrival: waits, gets suggested into a friend’s team, is let in; ano
 		await expect(late.getByRole('combobox', { name: 'Team for Eve' })).toHaveValue(cat.teamId!);
 
 		await late.getByRole('button', { name: 'Let in' }).click();
+		await tab(eve, 'Now');
 		await expect(eve.getByText('Your workstation')).toBeVisible();
 		await expect(eve.getByText(/You’re with .*Cat/)).toBeVisible();
 		await expect(late).toHaveCount(0);

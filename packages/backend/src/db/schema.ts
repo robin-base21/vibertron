@@ -258,3 +258,43 @@ export const votingResults = sqliteTable(
 	},
 	(t) => [primaryKey({ columns: [t.eventId, t.round] })]
 );
+
+/** Host messages to everyone in the event. */
+export const announcements = sqliteTable(
+	'announcements',
+	{
+		id: text('id').primaryKey(),
+		eventId: text('event_id')
+			.notNull()
+			.references(() => events.id, { onDelete: 'cascade' }),
+		body: text('body').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('announcements_event_idx').on(t.eventId, t.createdAt)]
+);
+
+/** One-time codes to continue as an attendee on another device; deleted when claimed. */
+export const deviceCodes = sqliteTable('device_codes', {
+	/** sha256 (hex) of the code. */
+	id: text('id').primaryKey(),
+	userId: text('user_id')
+		.notNull()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	eventId: text('event_id')
+		.notNull()
+		.references(() => events.id, { onDelete: 'cascade' }),
+	participantId: text('participant_id')
+		.notNull()
+		.references(() => participants.id, { onDelete: 'cascade' }),
+	expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+	createdAt: createdAt()
+});
+
+/** Platform-wide settings, one JSON value per key (see src/settings.ts). */
+export const settings = sqliteTable('settings', {
+	key: text('key').primaryKey(),
+	value: text('value').notNull(),
+	updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});

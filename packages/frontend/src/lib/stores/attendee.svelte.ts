@@ -1,8 +1,10 @@
 import { ApiError, attendee, live } from '$lib/api';
 import { handleError } from '$lib/stores/toast.svelte';
+import { session } from '$lib/stores/session.svelte';
 import { wsStore } from '$lib/stores/websocket.svelte';
 import {
 	parseStationId,
+	type AnnouncementDTO,
 	type AttendeeContextDTO,
 	type LiveSnapshotDTO,
 	type MessageDTO,
@@ -30,6 +32,10 @@ export class AttendeeState {
 	voting = $state<VotingStateDTO | null>(null);
 	/** The host took this person off the event. */
 	removed = $state(false);
+	/** This phone's session ended: the person moved to another device. */
+	signedOut = $state(false);
+	/** From the host, newest last. */
+	announcements: AnnouncementDTO[] = $state([]);
 
 	constructor(ctx: AttendeeContextDTO, snapshot: LiveSnapshotDTO | null) {
 		this.ctx = ctx;
@@ -142,7 +148,24 @@ export class AttendeeState {
 		const offs = [
 			wsStore.subscribe(this.slug, 'public'),
 			wsStore.on('subscribed', (e) => {
-				if (e.snapshot.event.id === eventId) this.#applySnapshot(e.snapshot);
+				if (e.snapshot.event.id !== eventId) return;
+				this.#applySnapshot(e.snapshot);
+				// Sent again after every reconnect. Personal events (assignment, let in, pairings) are
+				// missed while the phone sleeps and aren't in the snapshot, so read our own context too.
+				this.reload();
+			}),
+			wsStore.on('session.moved', () => {
+				this.signedOut = true;
+				// Drops the ended session here too, and stops personal updates to this device.
+				session.refresh();
+			}),
+			wsStore.on('announcement.created', (e) => {
+				const a = e.announcement;
+				if (a.eventId !== eventId || this.announcements.some((x) => x.id === a.id)) return;
+				this.announcements = [...this.announcements, a];
+			}),
+			wsStore.on('announcement.removed', (e) => {
+				this.announcements = this.announcements.filter((a) => a.id !== e.announcementId);
 			}),
 			wsStore.on('event.updated', (e) => {
 				if (e.event.id === eventId) this.ctx.event = e.event;
@@ -206,10 +229,12 @@ export class AttendeeState {
 	}
 
 	async reload() {
+		if (this.signedOut) return;
 		try {
 			this.ctx = await attendee.me(this.slug);
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 403) this.removed = true;
+			else if (err instanceof ApiError && err.status === 401) this.signedOut = true;
 			else handleError(err);
 		}
 	}
@@ -217,7 +242,7 @@ export class AttendeeState {
 	/** Reads everything again: own context first, then the public snapshot. */
 	async refresh() {
 		await this.reload();
-		if (this.removed) return;
+		if (this.removed || this.signedOut) return;
 		try {
 			this.#applySnapshot(await live.snapshot(this.slug));
 		} catch (err) {
@@ -251,7 +276,7 @@ export class AttendeeState {
 		this.#addMessage(message);
 	}
 
-	async saveProject(name: string, tagline: string, link: string, showcase: boolean) {
+	async saveProject(name: string, tagline: string, link: string, showcase?: boolean) {
 		const { project } = await attendee.saveProject(this.slug, {
 			name,
 			tagline: tagline.trim() || undefined,
@@ -292,6 +317,7 @@ export class AttendeeState {
 		this.teams = s.teams;
 		if (s.voting) this.voting = s.voting;
 		if (s.blueprint) this.ctx.blueprint = s.blueprint;
+		this.announcements = s.announcements;
 		this.participantCount = s.participantCount;
 		this.messages = s.messages.filter((m) => !m.hidden).slice(-FEED_LIMIT);
 		const mine = this.ctx.team && s.teams.find((t) => t.id === this.ctx.team!.id);

@@ -8,6 +8,7 @@ import { participantDTO, publicEventDTO, userDTO } from '../dto';
 import { HttpError, conflict, forbidden, json, notFound, parseBody } from '../http';
 import { verifyJoinCode } from '../joinCode';
 import { notifyParticipants } from '../live/notify';
+import { joinCodeWindowsMs } from '../settings';
 
 export const FRIEND_CODE_LENGTH = 6;
 
@@ -59,7 +60,7 @@ export function joinRoutes(app: App): Routes {
 					if (existing) return json({ user: userDTO(user), participant: participantDTO(db, existing.id), event: publicEventDTO(event) });
 				}
 
-				if (!verifyJoinCode(event.joinSecret, body.code)) throw forbidden('Wrong or expired code');
+				if (!verifyJoinCode(event.joinSecret, body.code, Date.now(), joinCodeWindowsMs(db))) throw forbidden('Wrong or expired code');
 				// After launch, people can still join until the winner is revealed, but wait for a manager to let them in.
 				const late = event.status === 'live' || event.status === 'ended';
 				if (event.status === 'draft') throw conflict('Event is not open for joining yet');

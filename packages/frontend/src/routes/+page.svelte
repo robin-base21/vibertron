@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import LogoMark from '$lib/components/LogoMark.svelte';
 	import { session } from '$lib/stores/session.svelte';
 </script>
@@ -35,10 +36,13 @@
 				</div>
 			{/each}
 		</section>
-		<div class="flex items-center gap-4">
-			<a href="/login" class="btn btn-outline bp-label">Organiser sign in</a>
-			<span class="font-mono text-xs opacity-50">Attendees join by scanning the venue QR code.</span
-			>
+		<div class="flex flex-col gap-3 border border-bp-line/40 p-5">
+			<span class="bp-label text-xl">Already joined?</span>
+			<span class="font-mono text-xs opacity-70">
+				On a new phone, or signed out? Ask an organiser for a code and scan it with your camera, or
+				type it in.
+			</span>
+			<a href={resolve('/move')} class="btn self-start btn-outline bp-label">Enter a code</a>
 		</div>
 	{/if}
 </main>

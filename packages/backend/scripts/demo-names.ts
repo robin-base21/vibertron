@@ -1,0 +1,21 @@
+/** The bot attendees of `bun run demo`; demo:vote only votes for these, never for you. */
+export const BOT_NAMES = [
+  "Ada",
+  "Boris",
+  "Chen",
+  "Dana",
+  "Emil",
+  "Fatima",
+  "Gus",
+  "Hana",
+  "Ivo",
+  "Jade",
+  "Kofi",
+  "Lena",
+  "Milo",
+  "Nora",
+  "Omar",
+  "Pia",
+  "Quinn",
+  "Rosa",
+];

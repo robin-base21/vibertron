@@ -1,4 +1,4 @@
-import { CreateUserBody, UpdateUserBody } from 'common';
+import { CreateUserBody, UpdateSettingsBody, UpdateUserBody } from 'common';
 import { and, asc, count, eq, ne } from 'drizzle-orm';
 import type { App, Routes } from '../app';
 import { requireRole } from '../auth/guards';
@@ -6,6 +6,7 @@ import { hashPassword } from '../auth/session';
 import { sessions, users } from '../db/schema';
 import { userDTO } from '../dto';
 import { badRequest, conflict, json, notFound, parseBody } from '../http';
+import { platformSettings, updatePlatformSettings } from '../settings';
 
 export function adminRoutes(app: App): Routes {
 	const { db } = app;
@@ -27,6 +28,17 @@ export function adminRoutes(app: App): Routes {
 	};
 
 	return {
+		'/api/admin/settings': {
+			GET: (req) => {
+				requireRole(app, req, 'admin');
+				return json({ settings: platformSettings(db) });
+			},
+			PUT: async (req) => {
+				requireRole(app, req, 'admin');
+				const body = await parseBody(req, UpdateSettingsBody);
+				return json({ settings: updatePlatformSettings(db, body) });
+			}
+		},
 		'/api/admin/users': {
 			GET: (req) => {
 				requireRole(app, req, 'admin');

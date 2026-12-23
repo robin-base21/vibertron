@@ -12,6 +12,7 @@
     "analyze:fixture": "bun --env-file=../../.env run scripts/analyze-fixture.ts",
     "demo": "bun --env-file=../../.env run scripts/demo-event.ts",
     "demo:chat": "bun --env-file=../../.env run scripts/demo-chat.ts",
+    "demo:vote": "bun --env-file=../../.env run scripts/demo-vote.ts",
     "publish:results": "bun --env-file=../../.env run scripts/publish-results.ts"
   },
   "dependencies": {

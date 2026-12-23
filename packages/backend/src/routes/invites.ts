@@ -1,4 +1,4 @@
-import { CreateInviteBody, JOIN_CODE_WINDOW_MS, UpdateInviteBody, joinCodeWindow, windowStart, type InviteDTO, type JoinCodeDTO } from 'common';
+import { CreateInviteBody, UpdateInviteBody, joinCodeWindow, windowStart, type InviteDTO, type JoinCodeDTO } from 'common';
 import { desc, eq } from 'drizzle-orm';
 import type { App, Routes } from '../app';
 import { requireEventManager } from '../auth/guards';
@@ -6,6 +6,7 @@ import { randomToken } from '../auth/session';
 import { invites } from '../db/schema';
 import { json, notFound, parseBody } from '../http';
 import { joinCodeFor } from '../joinCode';
+import { platformSettings } from '../settings';
 
 type Invite = typeof invites.$inferSelect;
 
@@ -57,13 +58,14 @@ export function inviteRoutes(app: App): Routes {
 			GET: (req) => {
 				const { invite, event } = loadInvite(req, req.params.id!);
 				const now = Date.now();
-				const w = joinCodeWindow(now);
+				const windowMs = platformSettings(db).joinCodeWindowSec * 1000;
+				const w = joinCodeWindow(now, windowMs);
 				const code = joinCodeFor(event.joinSecret, w);
 				const dto: JoinCodeDTO = {
 					code,
 					joinPath: `/join/${invite.token}?c=${code}`,
-					windowStart: windowStart(w),
-					windowMs: JOIN_CODE_WINDOW_MS,
+					windowStart: windowStart(w, windowMs),
+					windowMs,
 					serverTime: now
 				};
 				return json(dto);

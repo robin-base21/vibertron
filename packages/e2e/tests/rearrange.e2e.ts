@@ -1,5 +1,6 @@
 import { devices, expect, test, type Locator, type Page } from '@playwright/test';
 import { ADMIN, API_URL } from '../env';
+import { tab } from '../tabs';
 
 // Manager rearranges teams after launch, starting from a full hall: swaps two people by dragging one
 // onto the other, drags a team onto the empty lab on the plan, then moves a person by click-to-pick.
@@ -102,6 +103,7 @@ test('rearrange: swap two people, move a team on the plan, move a person by clic
 		await expect.poll(() => membersOf(t2.id)).toContain(mover);
 		// The mover's phone lists their new teammate.
 		const mate = t2.members[1]!.displayName;
+		await tab(moverPhone, 'Team');
 		await expect(moverPhone.getByText(mate, { exact: true }).first()).toBeVisible();
 	});
 
